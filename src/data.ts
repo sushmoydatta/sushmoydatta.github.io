@@ -113,6 +113,7 @@ export const projects: Project[] = [
       "Turns a job posting URL into a tailored cover letter. An LLM extracts the role and skills, the pipeline retrieves the matching parts of your background from a vector store, and the letter is written only from those parts.",
     stack: ["LangChain", "Llama 3.3 70B", "ChromaDB", "RAG"],
     link: "https://github.com/sushmoydatta/Cover-Letter-Generator",
+    demo: "https://sushmoydatta.github.io/Cover-Letter-Generator/",
     span: "lg:col-span-4",
     art: "rag",
   },
