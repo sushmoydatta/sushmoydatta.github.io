@@ -108,10 +108,10 @@ export const projects: Project[] = [
   {
     id: "cover",
     kind: "Personal",
-    title: "Cover Letter Generator",
+    title: "Job Apply Helper",
     summary:
-      "Turns a job posting URL into a tailored cover letter. An LLM extracts the role and skills, the pipeline retrieves the matching parts of your background from a vector store, and the letter is written only from those parts.",
-    stack: ["LangChain", "Llama 3.3 70B", "ChromaDB", "RAG"],
+      "Paste a job posting and a resume to get a live ATS score with ranked fixes, an AI recruiter review, a tailored cover letter, bullet rewrites, interview prep and a Kanban tracker. Every output is grounded in the real resume, and it is free to use: a Cloudflare Worker keeps the API key server-side.",
+    stack: ["JavaScript", "Cloudflare Workers", "Groq · Llama 3.3 70B", "ATS scoring", "Python CLI"],
     link: "https://github.com/sushmoydatta/Cover-Letter-Generator",
     demo: "https://sushmoydatta.github.io/Cover-Letter-Generator/",
     span: "lg:col-span-4",
