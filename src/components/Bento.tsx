@@ -25,6 +25,7 @@ function TiltCard({ p }: { p: Project }) {
   const gy = useMotionValue(50);
   const glow = useMotionTemplate`radial-gradient(420px circle at ${gx}% ${gy}%, color-mix(in oklab, var(--color-cyan) 10%, transparent), transparent 60%)`;
   const big = p.id === "rca";
+  const href = p.demo ?? p.link;
 
   const onMove = (e: MouseEvent<HTMLDivElement>) => {
     const el = ref.current;
@@ -52,9 +53,9 @@ function TiltCard({ p }: { p: Project }) {
           <Tag accent={p.kind === "Work"}>{p.kind}</Tag>
           {p.note && <span className="font-mono text-[12px] uppercase tracking-wider text-fg/60">{p.note}</span>}
         </div>
-        {p.link && (
+        {href && (
           <span className="inline-flex items-center gap-1.5 font-mono text-[12px] uppercase tracking-wider text-dim transition-colors group-hover:text-cyan">
-            GitHub <Arrow />
+            {p.demo ? "Live demo" : "GitHub"} <Arrow />
           </span>
         )}
       </div>
@@ -95,8 +96,8 @@ function TiltCard({ p }: { p: Project }) {
   return (
     <motion.div variants={item} className={simple ? "" : p.span} style={{ perspective: 1100 }}>
       <motion.div ref={ref} onMouseMove={onMove} onMouseLeave={onLeave} style={{ rotateX: rx, rotateY: ry, transformStyle: "preserve-3d" }} className="h-full">
-        {p.link ? (
-          <a href={p.link} target="_blank" rel="noreferrer" className={cls} aria-label={`${p.title} on GitHub`}>
+        {href ? (
+          <a href={href} target="_blank" rel="noreferrer" className={cls} aria-label={p.demo ? `${p.title}: live demo` : `${p.title} on GitHub`}>
             {Body}
           </a>
         ) : (

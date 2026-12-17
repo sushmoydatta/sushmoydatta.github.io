@@ -58,6 +58,7 @@ export type Project = {
   stack: string[];
   figures?: { v: string; l: string }[];
   link?: string;
+  demo?: string; // live demo on dummy data; takes the card click over `link`
   span: string; // Tailwind grid classes for the 12-col bento
   art: "chain" | "spectrum" | "ledger" | "rag" | "vectors" | "triage" | "irs" | "antenna" | "pipeline";
   note?: string;
@@ -71,6 +72,7 @@ export const projects: Project[] = [
     summary:
       "Processes millions of network records and alarms, links them into mother–child alarm chains, groups them into incidents and surfaces recurring root causes. Senior Grameenphone engineers reviewed the chains and validated its root causes. Results are shown in a Flask dashboard.",
     stack: ["Python", "Pandas", "SQL", "Flask", "Alarm correlation"],
+    demo: "https://sushmoydatta.github.io/portfolio-demos/alarm-rca/",
     figures: [
       { v: "17.7M+", l: "records" },
       { v: "6.3M+", l: "alarms" },
