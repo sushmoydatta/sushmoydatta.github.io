@@ -93,6 +93,7 @@ export const projects: Project[] = [
     span: "lg:col-span-5",
     art: "spectrum",
     note: "Grameenphone · 2026",
+    demo: "https://sushmoydatta.github.io/portfolio-demos/spectrum-map/",
   },
   {
     id: "cost",
