@@ -20,7 +20,7 @@ It needs no other packages and is reachable only from your own computer. Only th
 |---|---|---|
 | `engine/planner.py` | Python | All calculations: dispatch, service level, costs, payback, trip review |
 | `src/server/server.ts` | TypeScript on Node.js | Serves the screens and passes requests to Python |
-| `src/web/app.ts` | TypeScript | The six screens |
+| `src/web/app.ts` | TypeScript | The seven screens |
 | `src/shared/engine.ts` | TypeScript | Copy of the engine, for the online version that has no server |
 | `dist/` | JavaScript | Built from `src/`; this is what runs |
 
@@ -35,8 +35,10 @@ To update the live page, run `npm run online`, then commit and push.
 - **Planned time** = expected cut + safety margin.
 - **Customer-hours lost** = customers x (hours dark x (1 - neighbour cover) + hours on basic service x basic service loss).
 - **Service level**: a site drops to basic only for as long as its battery needs to last the planned time.
-- **PG trips**: the planner adds the most useful stop, then keeps swapping stops while the plan improves. A trip must save customer-hours for less than your limit in taka each.
+- **PG trips**: the planner adds the most useful stop, then keeps swapping stops and trying unused sites while the plan improves. A trip must save customer-hours for less than your limit in taka each.
 - **Trip cost** = km x vehicle cost + crew cost + PG hours x litres per hour x fuel price.
+- **Replay** plays your picks and the planner's plan on the same cut. The planner counts customer-hours lost plus taka divided by your limit, so it can lose slightly more service when a trip costs too much.
+- **14-day test** runs four rules through the same 28 random cuts. No rule knows a cut's length in advance.
 - **Site fixes** compare PG trips, extra battery and a fixed generator over the years you set, assuming every cut lasts the planned time.
 - **Month review**: a trip is avoidable if the battery outlasted the cut. Fuel needs checking if the claim is above expected use plus the tolerance.
 

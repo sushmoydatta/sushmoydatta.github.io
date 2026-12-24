@@ -15,7 +15,7 @@ SETTINGS = {
     "litres": (2.5, 0, 50), "fuel": (105, 0, 1000), "perKm": (45, 0, 1000), "crew": (800, 0, 100000), "limit": (5, 0.01, 10000),
     "basicPower": (50, 5, 95), "basicLoss": (10, 0, 100),
     "batteryPrice": (120000, 0, 1e8), "genPrice": (600000, 0, 1e9), "years": (3, 1, 20), "tolerance": (15, 0, 500),
-    "depotLat": (23.99, -90, 90), "depotLon": (90.4, -180, 180), "extraBattery": (0, 0, 48),
+    "depotLat": (23.99, -90, 90), "depotLon": (90.4, -180, 180), "extraBattery": (0, 0, 48), "extraCover": (0, 0, 100),
 }
 SITE = {"customers": (0, 0, 1e7), "battery": (0, 0, 200), "charge": (100, 0, 100), "cover": (0, 0, 100),
         "cuts": (0, 0, 2000), "lat": (0, -90, 90), "lon": (0, -180, 180)}
@@ -41,6 +41,7 @@ def clean(request):
     for r in (request.get("sites") or [])[:300]:
         s = {k: number(r.get(k), rule) for k, rule in SITE.items()}
         s["battery"] += st["extraBattery"]
+        s["cover"] = min(100, s["cover"] + st["extraCover"])
         s.update(id=str(r.get("id", ""))[:40], down=bool(r.get("down")), fixed=bool(r.get("fixed")),
                  basicOk=bool(r.get("basicOk")), lock=r.get("lock") if r.get("lock") in ("send", "skip") else "auto")
         sites.append(s)
@@ -133,9 +134,31 @@ class Dispatch:
         return sum(self.route(r)[0] for r in routes)
 
     def optimise(self):
+        """Improve a first plan, then force in each unused site in turn, in case a different set of stops is better."""
         pool = [i for i in self.need if self.sites[i]["lock"] != "skip"]
         must = {i for i in pool if self.sites[i]["lock"] == "send"}
-        routes = self.fill([[] for _ in range(self.st["vehicles"])], pool, must)
+        routes, best = self.polish([[] for _ in range(self.st["vehicles"])], pool, must)
+        for _ in range(6):
+            stops, found = [i for r in routes for i in r], None
+            for i in [i for i in pool if i not in stops][:40]:
+                # with no room left, free a place by trying without each stop
+                bases = [routes] if len(stops) < self.st["pgs"] else [[[k for k in r if k != j] for r in routes] for j in stops if j not in must]
+                for base in bases:
+                    b = self.best_insert(base, i)
+                    if not b:
+                        continue
+                    t = [r[:] for r in base]
+                    t[b[1]].insert(b[2], i)
+                    t, v = self.polish(t, pool, must)
+                    if v < best - 1e-7:
+                        best, found = v, t
+            if found is None:
+                break
+            routes = found
+        return self.report(routes)
+
+    def polish(self, routes, pool, must):
+        routes = self.fill([r[:] for r in routes], pool, must)
         best = self.score(routes)
         for _ in range(20):  # take stops out, one or two at a time, and refill while that helps
             stops, found = [i for r in routes for i in r], None
@@ -153,13 +176,13 @@ class Dispatch:
             if found is None:
                 break
             routes = found
-        return self.report(routes)
+        return routes, best
 
-    def busiest(self):
-        """The simple habit to compare with: PGs to the busiest sites that lost power."""
+    def habit(self, order):
+        """A simple habit to compare with: PGs to the first sites in a fixed order, such as busiest first."""
         routes = [[] for _ in range(self.st["vehicles"])]
         room = min(self.st["pgs"], self.st["vehicles"] * self.st["perVehicle"])
-        for i in sorted(self.need, key=lambda i: -self.sites[i]["customers"])[:room]:
+        for i in sorted(self.need, key=lambda i: order(self.sites[i]))[:room]:
             _, v, k = self.best_insert(routes, i, by_road=True)
             routes[v].insert(k, i)
         return self.report(routes)
@@ -184,9 +207,17 @@ class Dispatch:
                 "wasted": sum(1 for i in arrival if self.sites[i]["battery"] * self.sites[i]["charge"] / 100 >= self.hours)}
 
 
+def busiest(s):
+    return -s["customers"]
+
+
+def shortest(s):
+    return s["battery"] * s["charge"]
+
+
 def plans(st, sites):
     free = [dict(s, lock="auto") for s in sites]
-    out = {"nothing": Dispatch(dict(st, pgs=0), free, False).report([]), "busiest": Dispatch(st, free, False).busiest(),
+    out = {"nothing": Dispatch(dict(st, pgs=0), free, False).report([]), "busiest": Dispatch(st, free, False).habit(busiest),
            "tool": Dispatch(st, free).optimise()}
     if any(s["lock"] != "auto" for s in sites):
         out["yours"] = Dispatch(st, sites).optimise()
@@ -226,6 +257,58 @@ def review(st, log):
             "checkTaka": sum(r["extra"] * st["fuel"] for r in rows if r["check"] and not r["avoidable"])}
 
 
+def carry_out(st, s, r, x):
+    """Follow a site's plan `r` in a cut that really lasts x hours. Returns customer-hours lost and battery-hours used."""
+    hours, power, loss = st["cut"] + st["margin"], st["basicPower"] / 100, st["basicLoss"] / 100
+    planned = hours if r["at"] is None else min(hours, r["at"])
+    full = r["full"] - (hours - planned) if r["basic"] > EPS else s["battery"] * s["charge"] / 100
+    end = x if r["at"] is None else min(x, r["at"])
+    on = min(end, full)
+    basic = min(max(0.0, end - full), r["basic"])
+    dark = max(0.0, end - on - basic)
+    return s["customers"] * (loss * basic + (1 - s["cover"] / 100) * dark), on + basic * power
+
+
+RULES = ("habit", "busiest", "shortest", "planner")
+CUTS, RECHARGE = 28, 8  # two cuts a day for 14 days; hours of grid power to fill an empty battery
+
+
+def fortnight(st, sites):
+    """The same 28 random cuts for four rules. A rule never knows how long the cut will really last."""
+    seed, cuts = 20261, []
+
+    def rnd():
+        nonlocal seed
+        seed = seed * 16807 % 2147483647
+        return seed / 2147483647
+
+    for _ in range(CUTS):
+        x = st["cut"] * (0.25 + 0.75 * (rnd() + rnd()))  # a quarter to 1.75 times the expected length, right on average
+        cuts.append((x, [rnd() < 0.65 for _ in sites]))
+    out = {"hours": [c[0] for c in cuts], "rules": {}}
+    for rule in RULES:
+        charge, last, lost, taka, trips = [s["charge"] for s in sites], 12.0, [], 0.0, 0
+        for x, hit in cuts:
+            rest = max(0.0, 12 - last)
+            charge = [min(100, c + 100 * rest / RECHARGE) for c in charge]
+            now = [dict(s, charge=c, down=h, lock="auto") for s, c, h in zip(sites, charge, hit)]
+            d = Dispatch(st, now, rule != "habit")
+            p = d.optimise() if rule == "planner" else d.habit(shortest if rule == "shortest" else busiest)
+            total = 0.0
+            for r in p["sites"]:
+                gone, used = carry_out(st, now[r["site"]], r, x)
+                total += gone
+                if now[r["site"]]["battery"]:
+                    charge[r["site"]] = max(0.0, charge[r["site"]] - 100 * used / now[r["site"]]["battery"])
+            for r in p["routes"]:
+                taka += r["km"] * st["perKm"] + st["crew"] + sum(max(0.0, x - q["at"]) for q in r["stops"]) * st["litres"] * st["fuel"]
+            trips += p["pgs"]
+            lost.append(total)
+            last = x
+        out["rules"][rule] = {"lost": lost, "total": sum(lost), "taka": taka, "pgs": trips}
+    return out
+
+
 def run(request):
     st, sites, log = clean(request)
     if request.get("only") == "whatif":
@@ -234,6 +317,8 @@ def run(request):
             p = Dispatch(dict(st, pgs=n), sites).optimise()
             curve.append({"pgs": n, "used": p["pgs"], "lost": p["lost"], "taka": p["taka"]})
         return {"plan": Dispatch(st, sites).optimise(), "curve": curve}
+    if request.get("only") == "test":
+        return fortnight(st, sites)
     return {"hours": st["cut"] + st["margin"], "plans": plans(st, sites), "fixes": fixes(st, sites), "review": review(st, log)}
 
 

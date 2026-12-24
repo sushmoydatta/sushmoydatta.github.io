@@ -111,7 +111,7 @@ export const projects: Project[] = [
     kind: "Personal",
     title: "Summer Power Cut Planner",
     summary:
-      "Plans how mobile sites get through power cuts: which ones get a portable generator, which wait on battery and which drop to basic service. It also compares long-term site fixes and checks past trips and fuel. A working prototype on invented data.",
+      "Pick which mobile sites get a portable generator, press Play and see if you can beat the planner in the same power cut. Behind the replay are a dispatch plan, a 14-day test, long-term site fixes and a check of past trips and fuel. A working prototype on invented data.",
     stack: ["Python", "Node.js", "TypeScript", "Optimisation", "Cost analysis"],
     link: "https://github.com/sushmoydatta/sushmoydatta.github.io/tree/main/projects/power-cut-planner",
     demo: "https://sushmoydatta.github.io/power-cut-planner/",

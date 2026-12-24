@@ -1,6 +1,6 @@
 // The browser copy of engine/planner.py, for the version that runs without a server.
 // Change both together; `npm test` compares them on random cases.
-import type { Fix, FixKind, LogRow, Main, Plan, Request, Review, Route, Settings, Site, SiteResult, WhatIf } from './types.js';
+import type { Fix, FixKind, LogRow, Main, Plan, Request, Review, PlannedSite, Route, Rule4, Settings, Site, SiteResult, Test, WhatIf } from './types.js';
 
 type Rule = [number, number, number]; // default, lowest, highest
 export const SETTINGS: Record<string, Rule> = {
@@ -9,7 +9,7 @@ export const SETTINGS: Record<string, Rule> = {
   litres: [2.5, 0, 50], fuel: [105, 0, 1000], perKm: [45, 0, 1000], crew: [800, 0, 1e5], limit: [5, .01, 1e4],
   basicPower: [50, 5, 95], basicLoss: [10, 0, 100],
   batteryPrice: [120000, 0, 1e8], genPrice: [600000, 0, 1e9], years: [3, 1, 20], tolerance: [15, 0, 500],
-  depotLat: [23.99, -90, 90], depotLon: [90.4, -180, 180], extraBattery: [0, 0, 48],
+  depotLat: [23.99, -90, 90], depotLon: [90.4, -180, 180], extraBattery: [0, 0, 48], extraCover: [0, 0, 100],
 };
 export const SITE: Record<string, Rule> = { customers: [0, 0, 1e7], battery: [0, 0, 200], charge: [100, 0, 100], cover: [0, 0, 100], cuts: [0, 0, 2000], lat: [0, -90, 90], lon: [0, -180, 180] };
 export const LOG: Record<string, Rule> = { cut: [0, 0, 1000], battery: [0, 0, 1000], pgHours: [0, 0, 1000], litres: [0, 0, 1e5], km: [0, 0, 1e5] };
@@ -27,7 +27,7 @@ function clean(q: Request) {
   for (const k of ['pgs', 'vehicles', 'perVehicle']) st[k] = Math.trunc(st[k]);
   const sites = (q.sites ?? []).slice(0, 300).map(r => {
     const s = { ...pick(r, SITE), id: String(r.id ?? '').slice(0, 40), down: !!r.down, fixed: !!r.fixed, basicOk: !!r.basicOk, lock: r.lock === 'send' || r.lock === 'skip' ? r.lock : 'auto' } as Site;
-    s.battery += st.extraBattery; return s;
+    s.battery += st.extraBattery; s.cover = Math.min(100, s.cover + st.extraCover); return s;
   });
   const log = (q.log ?? []).slice(0, 2000).map(r => ({ ...pick(r, LOG), date: r.date, site: r.site }) as LogRow);
   return { st, sites, log };
@@ -102,7 +102,23 @@ class Dispatch {
   score(routes: number[][]) { return sum(routes.map(r => this.route(r).score)); }
   optimise(): Plan {
     const pool = this.need.filter(i => this.sites[i].lock !== 'skip'), must = new Set(pool.filter(i => this.sites[i].lock === 'send'));
-    let routes = this.fill(Array.from({ length: this.st.vehicles }, () => [] as number[]), pool, must), best = this.score(routes);
+    let [routes, best] = this.polish(Array.from({ length: this.st.vehicles }, () => [] as number[]), pool, must);
+    for (let n = 0; n < 6; n++) {
+      const stops = routes.flat(); let found: number[][] | null = null;
+      for (const i of pool.filter(i => !stops.includes(i)).slice(0, 40)) {
+        const bases = stops.length < this.st.pgs ? [routes] : stops.filter(j => !must.has(j)).map(j => routes.map(r => r.filter(k => k !== j)));
+        for (const base of bases) {
+          const b = this.bestInsert(base, i); if (!b) continue;
+          const t = base.map(r => [...r]); t[b.v].splice(b.k, 0, i);
+          const [q, v] = this.polish(t, pool, must); if (v < best - 1e-7) { best = v; found = q; }
+        }
+      }
+      if (!found) break; routes = found;
+    }
+    return this.report(routes);
+  }
+  polish(start: number[][], pool: number[], must: Set<number>): [number[][], number] {
+    let routes = this.fill(start.map(r => [...r]), pool, must), best = this.score(routes);
     for (let n = 0; n < 20; n++) {
       const stops = routes.flat(); let found: number[][] | null = null;
       const outs = [...stops.map(a => [a]), ...stops.flatMap((a, x) => stops.slice(x + 1).map(b => [a, b]))];
@@ -117,11 +133,11 @@ class Dispatch {
       }
       if (!found) break; routes = found;
     }
-    return this.report(routes);
+    return [routes, best];
   }
-  busiest(): Plan {
+  habit(order: (s: Site) => number): Plan {
     const routes = Array.from({ length: this.st.vehicles }, () => [] as number[]), room = Math.min(this.st.pgs, this.st.vehicles * this.st.perVehicle);
-    for (const i of [...this.need].sort((a, b) => this.sites[b].customers - this.sites[a].customers).slice(0, room)) { const b = this.bestInsert(routes, i, true)!; routes[b.v].splice(b.k, 0, i); }
+    for (const i of [...this.need].sort((a, b) => order(this.sites[a]) - order(this.sites[b])).slice(0, room)) { const b = this.bestInsert(routes, i, true)!; routes[b.v].splice(b.k, 0, i); }
     return this.report(routes);
   }
   report(routes: number[][]): Plan {
@@ -157,12 +173,42 @@ function review(st: Settings, log: LogRow[]): Review {
   return { rows, trips: rows.length, taka: sum(rows.map(r => r.cost)), avoidable: a.length, avoidableTaka: sum(a.map(r => r.cost)), check: c.length, checkTaka: sum(c.filter(r => !r.avoidable).map(r => r.extra * st.fuel)) };
 }
 
-export function run(q: Request): Main | WhatIf {
+const busiest = (s: Site) => -s.customers, shortest = (s: Site) => s.battery * s.charge;
+
+function carryOut(st: Settings, s: Site, r: PlannedSite, x: number): [number, number] {
+  const hours = st.cut + st.margin, power = st.basicPower / 100, loss = st.basicLoss / 100, planned = r.at === null ? hours : Math.min(hours, r.at);
+  const full = r.basic > EPS ? r.full - (hours - planned) : s.battery * s.charge / 100, end = r.at === null ? x : Math.min(x, r.at);
+  const on = Math.min(end, full), basic = Math.min(Math.max(0, end - full), r.basic), dark = Math.max(0, end - on - basic);
+  return [s.customers * (loss * basic + (1 - s.cover / 100) * dark), on + basic * power];
+}
+
+const RULES: Rule4[] = ['habit', 'busiest', 'shortest', 'planner'], CUTS = 28, RECHARGE = 8;
+function fortnight(st: Settings, sites: Site[]): Test {
+  let seed = 20261; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const cuts = Array.from({ length: CUTS }, () => { const x = st.cut * (.25 + .75 * (rnd() + rnd())); return { x, hit: sites.map(() => rnd() < .65) }; });
+  const rules = {} as Test['rules'];
+  for (const rule of RULES) {
+    let charge = sites.map(s => s.charge), last = 12, taka = 0, pgs = 0; const lost: number[] = [];
+    for (const { x, hit } of cuts) {
+      const rest = Math.max(0, 12 - last); charge = charge.map(c => Math.min(100, c + 100 * rest / RECHARGE));
+      const now = sites.map((s, i) => ({ ...s, charge: charge[i], down: hit[i], lock: 'auto' as const })), d = new Dispatch(st, now, rule !== 'habit');
+      const p = rule === 'planner' ? d.optimise() : d.habit(rule === 'shortest' ? shortest : busiest); let total = 0;
+      for (const r of p.sites) { const [gone, used] = carryOut(st, now[r.site], r, x); total += gone; if (now[r.site].battery) charge[r.site] = Math.max(0, charge[r.site] - 100 * used / now[r.site].battery); }
+      for (const r of p.routes) taka += r.km * st.perKm + st.crew + sum(r.stops.map(q => Math.max(0, x - q.at))) * st.litres * st.fuel;
+      pgs += p.pgs; lost.push(total); last = x;
+    }
+    rules[rule] = { lost, total: sum(lost), taka, pgs };
+  }
+  return { hours: cuts.map(c => c.x), rules };
+}
+
+export function run(q: Request): Main | WhatIf | Test {
   const { st, sites, log } = clean(q);
   if (q.only === 'whatif') return { plan: new Dispatch(st, sites).optimise(),
     curve: Array.from({ length: 9 }, (_, n) => { const p = new Dispatch({ ...st, pgs: n }, sites).optimise(); return { pgs: n, used: p.pgs, lost: p.lost, taka: p.taka }; }) };
+  if (q.only === 'test') return fortnight(st, sites);
   const free = sites.map(s => ({ ...s, lock: 'auto' as const }));
-  const plans: Main['plans'] = { nothing: new Dispatch({ ...st, pgs: 0 }, free, false).report([]), busiest: new Dispatch(st, free, false).busiest(), tool: new Dispatch(st, free).optimise() };
+  const plans: Main['plans'] = { nothing: new Dispatch({ ...st, pgs: 0 }, free, false).report([]), busiest: new Dispatch(st, free, false).habit(busiest), tool: new Dispatch(st, free).optimise() };
   if (sites.some(s => s.lock !== 'auto')) plans.yours = new Dispatch(st, sites).optimise();
   return { hours: st.cut + st.margin, plans, fixes: fixes(st, sites), review: review(st, log) };
 }

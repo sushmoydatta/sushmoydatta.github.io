@@ -1,30 +1,29 @@
 <!DOCTYPE html>
 <html lang="en" data-engine="browser"><head><meta charset="utf-8">
 <title>Summer power cut planner</title>
-<meta name="claude:search" content="A planning tool for mobile network sites in power cuts. You enter sites, batteries, portable generators, vehicles and costs, and it gives a dispatch list, what-if results, the cheapest long-term fix for each site, a check of past trips and fuel, and a one-page summary. Opens with demo data in a black, white and red control-room look. Also called a generator dispatch and fuel cost planner.">
+<meta name="claude:search" content="A simulator and planning tool for mobile network sites in power cuts. You pick which sites get portable generators, press Play and watch your plan and the planner's run side by side on a dark night map where sites go out as batteries drain. It also has a 14-day test, dispatch list, what-if sliders, site fixes, a trip and fuel review and a summary. Opens with demo data. Also called a generator dispatch simulator.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--ink:light-dark(#111416,#eef1f3);--soft:light-dark(#434c53,#aab4bb);--panel:light-dark(#fff,#23282c);--line:light-dark(#aab4bc,#48525a);--mid:light-dark(#8896a1,#6d7b86);--red:light-dark(#d1200f,#ff6257);--onred:light-dark(#fff,#16191c)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;--bg:#08090b;--ink:#f1efe9;--soft:#a3a8ac;--panel:#111417;--line:#2b3136;--mid:#59636b;--acc:#22e6f2;--red:#ff7a66;--lamp:#ffd58a;--mono:"JetBrains Mono",ui-monospace,monospace}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3,.big{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:600;line-height:1.1;margin:0}
-h1{font-size:clamp(26px,3.6vw,36px)}h2{font-size:clamp(24px,3vw,32px)}h3{font-size:20px}p{margin:0;max-width:70ch}
+h1,h2,.big{font-family:"Instrument Serif",Georgia,serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}h3{font-size:18px;margin:0}
+h1{font-size:26px}h2{font-size:clamp(30px,4vw,44px)}p{margin:0;max-width:70ch}
 .soft{color:var(--soft);font-size:14px}.red{color:var(--red)}
 .wrap{padding:22px max(16px,calc((100vw - 1240px)/2),4vw)}
 button,select,input,textarea{font:inherit;color:inherit}
 button,select{min-height:44px;border:1px solid var(--line);background:var(--panel);border-radius:4px;padding:6px 12px;cursor:pointer}
 input[type=number],input[type=text],textarea{min-height:44px;width:100%;border:1px solid var(--line);background:var(--panel);border-radius:4px;padding:6px 8px}
-input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red)}input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--red)}
-button[aria-pressed=true],button.main{background:var(--ink);color:var(--panel);border-color:var(--ink)}
-:focus-visible{outline:3px solid var(--red);outline-offset:2px}
-.panel{background:var(--panel);border-radius:6px;padding:18px}.stack2{display:grid;gap:20px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--acc)}input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--acc)}
+button.main{background:var(--acc);color:#04181a;border-color:var(--acc);font-weight:600}.acc{color:var(--acc)}td,.cmp b:last-child{font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid var(--line);padding:20px}.stack2{display:grid;gap:20px}
 .cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 20px;align-items:end}.fields label{font-size:14px;font-weight:600}.fields input{font-weight:400;font-size:16px}
-.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th{text-align:left;font-size:14px;vertical-align:bottom}th,td{padding:8px 12px 8px 0;border-bottom:1px solid var(--line)}thead th{border-bottom:2px solid var(--ink)}.n{text-align:right;padding-right:24px}td b{white-space:nowrap}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th{text-align:left;font-size:14px;vertical-align:bottom}th,td{padding:8px 12px 8px 0;border-bottom:1px solid var(--line)}thead th{border-bottom:1px solid var(--soft)}.n{text-align:right;padding-right:24px}td b{white-space:nowrap}
 .big{font-size:clamp(44px,6vw,72px);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.cmp{display:grid;gap:12px}.cmp div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.cmp i{display:block;height:12px;background:var(--mid);margin-top:4px}.cmp .me i{background:var(--red)}
+.cmp{display:grid;gap:12px}.cmp div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.cmp i{display:block;height:12px;background:var(--mid);margin-top:4px}.cmp .me i{background:var(--acc)}
 .act{display:inline-block;min-width:104px;font-weight:600}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
 .edit input[type=number],.edit input[type=text]{width:86px}.edit input[type=text]{width:124px}
@@ -33,14 +32,44 @@ button[aria-pressed=true],button.main{background:var(--ink);color:var(--panel);b
  .stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 0;display:grid;grid-template-columns:118px minmax(0,1fr);text-align:left;gap:8px}.stack td::before{content:attr(data-l);color:var(--soft);font-size:14px}}
 </style></head><body>
 <style>
-header{background:var(--ink);color:var(--panel)}header .wrap{padding-bottom:0;display:grid;gap:14px}header p{font-size:14px;opacity:.85}
-nav{display:flex;gap:4px;overflow-x:auto}nav a{flex:none;color:inherit;text-decoration:none;padding:11px 14px;min-height:44px;border-radius:4px 4px 0 0}nav a[aria-current]{background:var(--bg);color:var(--ink);font-weight:600}
+header{border-bottom:1px solid var(--line)}header .wrap{padding-block:12px 0;display:flex;flex-wrap:wrap;gap:4px 28px;align-items:end;justify-content:space-between}header .t{padding-bottom:10px}header p{font-size:13px;color:var(--soft)}
+nav{display:flex;gap:2px;overflow-x:auto}nav a{flex:none;color:var(--soft);text-decoration:none;padding:11px 12px;min-height:44px;border-bottom:2px solid transparent}nav a:hover{color:var(--ink)}nav a[aria-current]{color:var(--ink);border-color:var(--acc)}
 </style>
-<header><div class="wrap"><div><h1>Summer power cut planner</h1><p id="mark"></p></div>
-<nav id="nav"><a href="#today">Today</a><a href="#what-if">What if</a><a href="#site-fixes">Site fixes</a><a href="#month-review">Month review</a><a href="#summary">Summary</a><a href="#inputs">Sites and costs</a></nav></div></header>
+<header><div class="wrap"><div class="t"><h1>Summer power cut planner</h1><p id="mark"></p></div>
+<nav id="nav"><a href="#replay">Replay</a><a href="#today">Today's plan</a><a href="#what-if">What if</a><a href="#site-fixes">Site fixes</a><a href="#month-review">Month review</a><a href="#summary">Summary</a><a href="#inputs">Sites and costs</a></nav></div></header>
 <main class="wrap">
 <p id="error" class="panel red" role="alert" hidden style="margin-bottom:20px"></p>
-<section id="p-today" class="stack2">
+<style>
+#p-replay{gap:22px}.top{display:flex;flex-wrap:wrap;gap:16px 40px;justify-content:space-between;align-items:end}.top>div{flex:1 1 380px}.top p{margin-top:8px;color:var(--soft)}
+#f-rep{flex:1 1 340px;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border:1px solid var(--line);background:radial-gradient(90% 80% at 50% 0,#10181d,#0a0d10)}
+.duo>div{padding:18px}.duo>div+div{border-left:1px solid var(--line)}
+.duo h3{display:flex;justify-content:space-between;gap:8px;font:600 14px var(--mono)}
+.cnt{display:flex;gap:28px;margin-top:8px;font-variant-numeric:tabular-nums}.cnt b{display:block;font:400 clamp(34px,4.4vw,54px)/1 "Instrument Serif",Georgia,serif}.cnt span{font-size:13px;color:var(--soft)}
+.duo svg{display:block;width:100%;height:clamp(280px,32vw,400px);touch-action:manipulation}.duo svg text{font:600 13px var(--mono);fill:var(--ink);paint-order:stroke;stroke:#0a0d10;stroke-width:4px;text-anchor:middle;pointer-events:none}
+.duo svg [role=button]{cursor:pointer}.duo svg [role=button]:focus-visible{outline:none}.duo svg [role=button]:focus-visible .hit{stroke:var(--acc);stroke-width:2}
+.ev{min-height:44px;font-size:14px;color:var(--soft)}
+.bar2{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center}.bar2 button{min-width:112px}.bar2 output{font:600 16px var(--mono);min-width:104px;text-align:right}
+#verdict{font:400 clamp(24px,2.8vw,34px)/1.2 "Instrument Serif",Georgia,serif;max-width:none;min-height:1.2em}
+.lg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--soft)}.lg i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+#picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px}#picks button{text-align:left;padding:8px 12px;line-height:1.35}#picks small{display:block;color:var(--soft);font-size:13px}#picks button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}#picks button[aria-pressed=true] b{color:var(--acc)}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px}
+@media(max-width:760px){.duo{grid-template-columns:minmax(0,1fr)}.duo>div{padding:14px}.duo>div+div{border-left:0;border-top:1px solid var(--line)}.bar2{position:sticky;bottom:0;background:var(--bg);padding:8px 0;z-index:2;grid-template-columns:auto minmax(0,1fr) auto;gap:10px}.bar2 button{min-width:84px}.bar2 output{min-width:84px;font-size:14px}}
+</style>
+<section id="p-replay" class="stack2">
+<div class="top"><div><h2>Can you beat the planner?</h2><p>The grid just failed. Tap sites on your map to send your portable generators (PGs), then press Play. Both plans face the same cut.</p></div><div class="fields" id="f-rep"></div></div>
+<div class="duo">
+<div><h3><span>Your plan</span><span id="y-n"></span></h3><div class="cnt"><div><b id="y-lost">0</b><span>customer-hours lost</span></div><div><b id="y-taka">0</b><span>taka spent</span></div></div><svg id="y-map" aria-label="Your plan on the map"></svg><p class="ev" id="y-ev"></p></div>
+<div><h3><span class="acc">The planner</span><span id="c-n"></span></h3><div class="cnt"><div><b id="c-lost">0</b><span>customer-hours lost</span></div><div><b id="c-taka">0</b><span>taka spent</span></div></div><svg id="c-map" role="img" aria-label="The planner's plan on the map"></svg><p class="ev" id="c-ev"></p></div>
+</div>
+<div class="bar2"><button class="main" id="play">Play</button><input type="range" id="clock" min="0" step="0.01" value="0" aria-label="Time since the cut began"><output id="clk"></output></div>
+<p id="verdict" role="status"></p>
+<div class="lg"><span><i style="background:var(--lamp)"></i>On</span><span><i style="background:#8a6a35"></i>Basic service</span><span><i style="border:1.5px solid var(--red)"></i>Dark</span><span><i style="background:var(--acc)"></i>PG running</span><span><i style="background:#3b444b"></i>Grid or own generator</span><span>The ring shows battery left. A bigger light means more customers.</span></div>
+<div class="stack2" style="gap:10px"><div class="top" style="align-items:center"><h3 id="p-head"></h3><div class="btns" style="flex:0 1 auto"><button id="p-busy">Pick the busiest</button><button id="p-clear">Clear my picks</button></div></div><div id="picks"></div><label class="chk" for="p-low"><input type="checkbox" id="p-low">My plan also lowers service to save battery, like the planner's</label></div>
+<div class="panel stack2" style="margin-top:14px"><div><h2>One cut can be luck. Here are 28.</h2><p id="q-sub" style="margin-top:8px;color:var(--soft)"></p></div>
+<div class="cols"><div class="cmp" id="q-bars"></div><div><h3 id="q-h"></h3><svg id="q-svg" role="img" aria-label="Planner compared with the shortest battery rule in each cut" style="display:block;width:100%;height:250px;margin-top:8px"></svg><p class="soft" id="q-note"></p></div></div></div>
+</section>
+<section id="p-today" class="stack2" hidden>
 <div class="fields" id="f-today"></div>
 <div class="cols"><div class="panel stack2"><h2 id="t-head"></h2><svg id="map" role="img" aria-label="Map of sites, depot and vehicle routes" style="width:100%;height:400px;display:block"></svg></div>
 <div class="panel stack2"><div><div class="big" id="t-big"></div><p id="t-sub"></p></div><div class="cmp" id="t-cmp"></div><p class="soft" id="t-note"></p></div></div>

@@ -19,6 +19,10 @@ r = P.site_result(S, dict(site, battery=3), 5, None, True); assert near(r["full"
 v = P.review(S, [dict(cut=2, battery=3, pgHours=2, litres=5, km=10), dict(cut=6, battery=2, pgHours=4, litres=14, km=10)])
 assert v["avoidable"] == 1 and v["check"] == 1 and near(v["checkTaka"], 4 * 105) and near(v["taka"], 2 * (450 + 800) + 19 * 105)
 
+# Following a plan in a cut as long as planned must lose exactly what the plan said.
+for at in (None, 1.5, 9):
+    for bat in (1, 2, 3, 7):
+        q = dict(site, battery=bat, cover=20); r = dict(P.site_result(S, q, 5, at, True), at=at); assert near(P.carry_out(S, q, r, 5)[0], r["lost"])
 random.seed(4); hits = 0; worst = 0; N = 150
 for _ in range(N):
     st = dict(S, cut=random.choice([3, 5, 8]), pgs=random.randint(1, 3), vehicles=random.randint(1, 2), perVehicle=2, limit=random.choice([1, 5, 50]))
