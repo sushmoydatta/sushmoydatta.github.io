@@ -1,0 +1,14 @@
+{
+  "name": "summer-power-cut-planner",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node dist/server/server.js",
+    "build": "tsc",
+    "online": "npm run build && node scripts/online.mjs",
+    "test": "node tests/parity.mjs"
+  },
+  "devDependencies": { "@types/node": "^22.0.0", "typescript": "^5.6.0" }
+}

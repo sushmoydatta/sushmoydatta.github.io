@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en" data-engine="browser"><head><meta charset="utf-8">
+<title>Summer power cut planner</title>
+<meta name="claude:search" content="A planning tool for mobile network sites in power cuts. You enter sites, batteries, portable generators, vehicles and costs, and it gives a dispatch list, what-if results, the cheapest long-term fix for each site, a check of past trips and fuel, and a one-page summary. Opens with demo data in a black, white and red control-room look. Also called a generator dispatch and fuel cost planner.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--ink:light-dark(#111416,#eef1f3);--soft:light-dark(#434c53,#aab4bb);--panel:light-dark(#fff,#23282c);--line:light-dark(#aab4bc,#48525a);--mid:light-dark(#8896a1,#6d7b86);--red:light-dark(#d1200f,#ff6257);--onred:light-dark(#fff,#16191c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:600;line-height:1.1;margin:0}
+h1{font-size:clamp(26px,3.6vw,36px)}h2{font-size:clamp(24px,3vw,32px)}h3{font-size:20px}p{margin:0;max-width:70ch}
+.soft{color:var(--soft);font-size:14px}.red{color:var(--red)}
+.wrap{padding:22px max(16px,calc((100vw - 1240px)/2),4vw)}
+button,select,input,textarea{font:inherit;color:inherit}
+button,select{min-height:44px;border:1px solid var(--line);background:var(--panel);border-radius:4px;padding:6px 12px;cursor:pointer}
+input[type=number],input[type=text],textarea{min-height:44px;width:100%;border:1px solid var(--line);background:var(--panel);border-radius:4px;padding:6px 8px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red)}input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--red)}
+button[aria-pressed=true],button.main{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.panel{background:var(--panel);border-radius:6px;padding:18px}.stack2{display:grid;gap:20px}
+.cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 20px;align-items:end}.fields label{font-size:14px;font-weight:600}.fields input{font-weight:400;font-size:16px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th{text-align:left;font-size:14px;vertical-align:bottom}th,td{padding:8px 12px 8px 0;border-bottom:1px solid var(--line)}thead th{border-bottom:2px solid var(--ink)}.n{text-align:right;padding-right:24px}td b{white-space:nowrap}
+.big{font-size:clamp(44px,6vw,72px);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.cmp{display:grid;gap:12px}.cmp div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.cmp i{display:block;height:12px;background:var(--mid);margin-top:4px}.cmp .me i{background:var(--red)}
+.act{display:inline-block;min-width:104px;font-weight:600}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.edit input[type=number],.edit input[type=text]{width:86px}.edit input[type=text]{width:124px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}.panel{padding:14px}
+ .stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 0;display:grid;grid-template-columns:118px minmax(0,1fr);text-align:left;gap:8px}.stack td::before{content:attr(data-l);color:var(--soft);font-size:14px}}
+</style></head><body>
+<style>
+header{background:var(--ink);color:var(--panel)}header .wrap{padding-bottom:0;display:grid;gap:14px}header p{font-size:14px;opacity:.85}
+nav{display:flex;gap:4px;overflow-x:auto}nav a{flex:none;color:inherit;text-decoration:none;padding:11px 14px;min-height:44px;border-radius:4px 4px 0 0}nav a[aria-current]{background:var(--bg);color:var(--ink);font-weight:600}
+</style>
+<header><div class="wrap"><div><h1>Summer power cut planner</h1><p id="mark"></p></div>
+<nav id="nav"><a href="#today">Today</a><a href="#what-if">What if</a><a href="#site-fixes">Site fixes</a><a href="#month-review">Month review</a><a href="#summary">Summary</a><a href="#inputs">Sites and costs</a></nav></div></header>
+<main class="wrap">
+<p id="error" class="panel red" role="alert" hidden style="margin-bottom:20px"></p>
+<section id="p-today" class="stack2">
+<div class="fields" id="f-today"></div>
+<div class="cols"><div class="panel stack2"><h2 id="t-head"></h2><svg id="map" role="img" aria-label="Map of sites, depot and vehicle routes" style="width:100%;height:400px;display:block"></svg></div>
+<div class="panel stack2"><div><div class="big" id="t-big"></div><p id="t-sub"></p></div><div class="cmp" id="t-cmp"></div><p class="soft" id="t-note"></p></div></div>
+<div class="panel stack2"><h2>Dispatch list</h2><div id="t-routes"></div><div class="btns"><button class="main" id="copyD">Copy dispatch list</button></div></div>
+<div class="panel stack2"><div><h2>Every site without grid</h2><p class="soft" style="margin-top:6px">Use “Your call” to send a PG or hold one back. The planner then works around your choices.</p></div><table class="stack" id="t-sites"></table></div>
+</section>
+<section id="p-what-if" class="stack2" hidden>
+<div><h2>What if things change?</h2><p style="margin-top:6px">These sliders start from today's plan and don't change it.</p></div>
+<div class="fields" id="f-what"></div><div class="btns"><button id="w-reset">Back to today's values</button><button id="w-use">Use these values today</button></div>
+<div class="cols"><div class="panel stack2"><h3 id="w-head"></h3><div id="w-cmp"></div></div>
+<div class="panel stack2"><h3 id="w-chead"></h3><svg id="curve" role="img" aria-label="Customer-hours lost by number of PGs" style="width:100%;height:280px;display:block"></svg><p class="soft" id="w-note"></p></div></div>
+</section>
+<section id="p-site-fixes" class="stack2" hidden>
+<div><h2 id="x-head"></h2><p style="margin-top:6px" id="x-sub"></p></div><div class="fields" id="f-fix"></div>
+<div class="panel"><table class="stack" id="x-table"></table></div><p class="soft">A battery or generator also covers the time before a PG would arrive, which is not counted as a saving here.</p>
+</section>
+<section id="p-month-review" class="stack2" hidden>
+<div><h2 id="r-head"></h2><p style="margin-top:6px" id="r-sub"></p></div>
+<div class="panel stack2"><div class="scroll"><table class="edit" id="r-table"></table></div><div class="btns"><button id="r-add">Add a trip</button></div></div>
+<details class="panel"><summary>Paste trips from Excel</summary><p class="soft" style="margin:10px 0">Columns in this order: date, site, cut hours, battery hours, PG hours, litres claimed, km. This replaces the list.</p><textarea id="r-paste" rows="5" aria-label="Trips to paste"></textarea><p id="r-msg" role="status"></p><button id="r-load" style="margin-top:8px">Load trips</button></details>
+</section>
+<section id="p-summary" class="stack2" hidden><div class="panel stack2" id="s-body"></div><div class="btns"><button class="main" id="copyS">Copy summary</button></div></section>
+<section id="p-inputs" class="stack2" hidden>
+<div><h2>Sites and costs</h2><p style="margin-top:6px">Type over any value. Your entries stay in this browser only.</p></div>
+<div class="panel stack2"><h3>Costs and assumptions</h3><div class="fields" id="f-all"></div></div>
+<div class="panel stack2"><h3 id="i-head"></h3><div class="scroll"><table class="edit" id="i-table"></table></div><div class="btns"><button id="i-add">Add a site</button><button id="i-copy">Copy table for Excel</button><button id="i-demo">Bring back demo data</button></div></div>
+<details class="panel"><summary>Paste sites from Excel</summary><p class="soft" style="margin:10px 0">Columns in this order: site, customers, battery hours, charge %, neighbour cover %, cuts per summer, latitude, longitude, grid down (yes/no), own generator (yes/no), basic service allowed (yes/no). This replaces the list.</p><textarea id="i-paste" rows="5" aria-label="Sites to paste"></textarea><p id="i-msg" role="status"></p><button id="i-load" style="margin-top:8px">Load sites</button></details>
+</section>
+<p class="soft" id="foot" style="margin-top:24px"></p>
+</main>
+<script type="module" src="./web/app.js"></script>
+</body></html>

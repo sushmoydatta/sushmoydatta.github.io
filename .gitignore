@@ -4,3 +4,7 @@ dist/
 .DS_Store
 *.log
 .env*
+
+# The planner ships its built files, so it runs without a build step
+!projects/power-cut-planner/dist/
+__pycache__/
