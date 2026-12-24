@@ -5,10 +5,9 @@ import { readFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../../', import.meta.url)), port = Number(process.env.PORT ?? 4173);
-const files = {
-    '/': ['public/index.html', 'text/html'], '/web/app.js': ['dist/web/app.js', 'text/javascript'],
-    '/shared/engine.js': ['dist/shared/engine.js', 'text/javascript'], '/shared/demo.js': ['dist/shared/demo.js', 'text/javascript'],
-};
+const files = { '/': ['public/index.html', 'text/html'] };
+for (const f of ['web/app.js', 'web/ask.js', 'web/worker.js', 'shared/engine.js', 'shared/demo.js', 'shared/replay.js'])
+    files['/' + f] = ['dist/' + f, 'text/javascript'];
 function findPython() {
     for (const name of [process.env.PYTHON, 'python3', 'python', 'py'].filter(Boolean)) {
         const r = spawnSync(name, ['-c', 'import sys; print(sys.version_info >= (3, 8))'], { encoding: 'utf8' });
@@ -19,21 +18,40 @@ function findPython() {
     process.exit(1);
 }
 const python = findPython();
-let engine = null, waiting = [];
-function start() {
-    const p = spawn(python, ['-u', 'engine/planner.py', '--serve'], { cwd: root });
-    engine = p;
-    createInterface({ input: p.stdout }).on('line', l => waiting.shift()?.done(l));
-    p.stderr.on('data', d => console.error(String(d)));
-    p.stdin.on('error', () => { });
-    const ended = () => { if (engine !== p)
-        return; engine = null; waiting.splice(0).forEach(w => w.fail(new Error('The Python engine stopped.'))); };
-    p.on('exit', ended);
-    p.on('error', ended);
-    return p;
+/** One Python engine that answers one request at a time. If the page gives up on the running request, that engine is stopped and a new one takes over. */
+class Lane {
+    engine = null;
+    now = null;
+    queue = [];
+    add(job) { this.queue.push(job); this.next(); }
+    drop(job) {
+        if (this.now !== job) {
+            this.queue = this.queue.filter(j => j !== job);
+            return;
+        }
+        const p = this.engine;
+        this.engine = this.now = null;
+        p?.kill();
+        this.next();
+    }
+    next() { if (this.now || !this.queue.length)
+        return; this.now = this.queue.shift(); (this.engine ?? this.start()).stdin.write(this.now.body + '\n'); }
+    start() {
+        const p = spawn(python, ['-u', 'engine/planner.py', '--serve'], { cwd: root });
+        this.engine = p;
+        createInterface({ input: p.stdout }).on('line', l => { if (this.engine !== p)
+            return; const j = this.now; this.now = null; j?.done(l); this.next(); });
+        p.stderr.on('data', d => console.error(String(d)));
+        p.stdin.on('error', () => { });
+        const ended = () => { if (this.engine !== p)
+            return; const j = this.now; this.engine = this.now = null; j?.fail(new Error('The Python engine stopped.')); this.next(); };
+        p.on('exit', ended);
+        p.on('error', ended);
+        return p;
+    }
 }
-// The engine answers in order, one line per request, so a queue is enough.
-const ask = (body) => new Promise((done, fail) => { const p = engine ?? start(); waiting.push({ done, fail }); p.stdin.write(JSON.stringify(body) + '\n'); });
+// Each kind of request has its own engine, so a long 14-day test never holds up a new plan.
+const lanes = { main: new Lane(), yours: new Lane(), whatif: new Lane(), test: new Lane() };
 createServer(async (req, res) => {
     const send = (code, type, body) => res.writeHead(code, { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-store' }).end(body);
     const path = (req.url ?? '/').split('?')[0];
@@ -56,7 +74,11 @@ createServer(async (req, res) => {
             catch {
                 return send(400, 'text/plain', 'Not valid JSON');
             }
-            return send(200, 'application/json', await ask(body));
+            const kind = body?.only, lane = kind === 'yours' || kind === 'whatif' || kind === 'test' ? lanes[kind] : lanes.main;
+            return send(200, 'application/json', await new Promise((done, fail) => { const job = { body: JSON.stringify(body), done, fail }; res.on('close', () => { if (!res.writableEnded) {
+                lane.drop(job);
+                fail(new Error('Cancelled'));
+            } }); lane.add(job); }));
         }
         const f = files[path];
         if (!f || req.method !== 'GET')

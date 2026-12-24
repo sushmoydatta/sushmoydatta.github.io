@@ -4,7 +4,7 @@ Plans portable generator (PG) trips, service levels and long-term site fixes for
 
 **Live version:** https://sushmoydatta.github.io/power-cut-planner/
 
-The live page runs the JavaScript copy of the engine, because GitHub Pages cannot run Python or Node.js. On your own computer, the Python engine does the calculations.
+The live page runs the JavaScript copy of the engine in background workers, because GitHub Pages cannot run Python or Node.js. On your own computer, the Python engine does the calculations.
 
 ## Run it
 
@@ -22,11 +22,13 @@ It needs no other packages and is reachable only from your own computer. Only th
 | `src/server/server.ts` | TypeScript on Node.js | Serves the screens and passes requests to Python |
 | `src/web/app.ts` | TypeScript | The seven screens |
 | `src/shared/engine.ts` | TypeScript | Copy of the engine, for the online version that has no server |
+| `src/shared/replay.ts` | TypeScript | What each site is doing, and what a plan has cost, at any moment of the replay |
+| `src/web/ask.ts`, `worker.ts` | TypeScript | Send requests to the engine and drop the ones that are out of date |
 | `dist/` | JavaScript | Built from `src/`; this is what runs |
 
 ## Change it
 
-Run `npm install` once, edit files in `src/`, then run `npm run build`. If you change a formula, change `planner.py` and `engine.ts` together, then run `npm test`.
+Run `npm install` once, edit files in `src/`, then run `npm run build`. If you change a formula, change `planner.py` and `engine.ts` together, then run `npm test`. The tests compare both engines, check the replay totals, speed and local server, and drive the screens in Edge or Chrome if one is installed.
 
 To update the live page, run `npm run online`, then commit and push.
 
@@ -35,7 +37,7 @@ To update the live page, run `npm run online`, then commit and push.
 - **Planned time** = expected cut + safety margin.
 - **Customer-hours lost** = customers x (hours dark x (1 - neighbour cover) + hours on basic service x basic service loss).
 - **Service level**: a site drops to basic only for as long as its battery needs to last the planned time.
-- **PG trips**: the planner adds the most useful stop, then keeps swapping stops and trying unused sites while the plan improves. A trip must save customer-hours for less than your limit in taka each.
+- **PG trips**: the planner adds the most useful stop, then keeps swapping stops and trying unused sites while the plan improves. Very large searches stop after a fixed amount of work and keep the best plan so far. A trip must save customer-hours for less than your limit in taka each.
 - **Trip cost** = km x vehicle cost + crew cost + PG hours x litres per hour x fuel price.
 - **Replay** plays your picks and the planner's plan on the same cut. The planner counts customer-hours lost plus taka divided by your limit, so it can lose slightly more service when a trip costs too much.
 - **14-day test** runs four rules through the same 28 random cuts. No rule knows a cut's length in advance.

@@ -1,5 +1,7 @@
-import { LOG, SETTINGS, SITE, num, run } from '../shared/engine.js';
+import { LOG, SETTINGS, SITE, clean, num } from '../shared/engine.js';
+import { batteryLeft, lostBy, phases, stateAt, takaBy } from '../shared/replay.js';
 import { demoLog, demoSites } from '../shared/demo.js';
+import { Replaced, ask } from './ask.js';
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const python = document.documentElement.dataset.engine === 'python', KEY = 'power-cut-planner-1';
@@ -13,36 +15,36 @@ const LABEL = {
 };
 const defaults = () => Object.fromEntries(Object.entries(SETTINGS).map(([k, r]) => [k, r[0]]));
 const demo = () => ({ settings: defaults(), sites: structuredClone(demoSites), log: structuredClone(demoLog), what: {}, edited: false, picks: null, low: true });
-let st = demo(), main, seq = 0, wseq = 0;
-async function ask(q) {
-    if (!python)
-        return run(q);
-    const r = await fetch('/api/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(q) });
-    if (!r.ok)
-        throw Error(await r.text());
-    const a = await r.json();
-    if (!a.ok)
-        throw Error(a.error);
-    return a.result;
-}
-const fail = (e) => { $('error').hidden = !e; $('error').textContent = e ? `The plan could not be calculated: ${e.message}` : ''; };
+/** What you have typed. */
+let st = demo(), seq = 0, wseq = 0;
+/** The latest results, and what they were calculated with. Your typing can already be ahead of them, so results are always drawn from `used`. */
+let main, used;
+const fail = (e) => { if (e instanceof Replaced)
+    return; $('error').hidden = !e; $('error').textContent = e ? `The plan could not be calculated: ${e.message}` : ''; };
 async function update(edited = true) {
     const id = ++seq;
     if (edited)
         st.edited = true;
     save();
+    const raw = structuredClone({ settings: st.settings, sites: st.sites.slice(0, 300), log: st.log.slice(0, 2000) }), slow = setTimeout(() => $('mark').textContent = 'Calculating…', 400);
     try {
-        const m = await ask({ settings: st.settings, sites: st.sites, log: st.log });
+        const m = await ask(raw);
         if (id !== seq)
             return;
         main = m;
+        used = { raw, hours: m.hours, ...clean(raw) };
         fail();
         draw();
-        await whatIf();
-        await replay();
+        for (const part of [whatIf, replay, test])
+            part().catch(fail);
     }
     catch (e) {
         fail(e);
+        if (id === seq)
+            mark();
+    }
+    finally {
+        clearTimeout(slow);
     }
 }
 function save() { try {
@@ -65,21 +67,21 @@ function put(id, html) { const a = document.activeElement?.id; $(id).innerHTML =
 const field = (k, v, pre) => { const [, lo, hi] = SETTINGS[k]; return `<label for="${pre}${k}">${LABEL[k]}<input type="number" id="${pre}${k}" data-k="${k}" min="${lo}" max="${hi}" step="any" value="${v}"></label>`; };
 const table = (heads, rows, num = []) => `<thead><tr>${heads.map((h, i) => `<th class="${num.includes(i) ? 'n' : ''}">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td data-l="${heads[i]}" class="${num.includes(i) ? 'n' : ''}"><span>${c}</span></td>`).join('')}</tr>`).join('')}</tbody>`;
 const current = () => main.plans.yours ?? main.plans.tool;
-const name = (i) => st.sites[i].id;
+const name = (i) => used.sites[i].id;
 function advice(p, s) {
-    const site = st.sites[s.site], have = site.battery * site.charge / 100;
+    const site = used.sites[s.site], have = site.battery * site.charge / 100;
     if (s.at !== null)
         return ['Send PG', `Dark for ${hm(s.darkNothing)} without help. PG ready after ${hm(s.at)}.` + (s.dark > .01 ? ` Still dark for ${hm(s.dark)} before it arrives.` : '') + (s.basic > .01 ? ` Basic service until then${s.switchAt >= site.charge - .5 ? '' : `, from ${n0(s.switchAt)}% battery`}.` : '')];
     if (s.darkNothing < .01)
         return ['Wait', `Battery lasts ${hm(have)}, and the plan covers ${hm(main.hours)}. No trip needed.`];
     if (s.basic > .01)
-        return ['Lower service', (s.basic * st.settings.basicPower / 100 >= have - .01 ? 'Switch to basic service now' : `Switch to basic service at ${n0(s.switchAt)}% battery`) + (s.dark > .01 ? `. Still dark for ${hm(s.dark)}.` : '. It then stays on.')];
-    return ['No help', `Dark for ${hm(s.dark)}. ` + (site.lock === 'skip' ? 'You held the PG back.' : p.pgs >= Math.min(st.settings.pgs, st.settings.vehicles * st.settings.perVehicle) ? 'No PG or vehicle space left.' : 'A trip would cost more than your limit, or arrive too late.')];
+        return ['Lower service', (s.basic * used.st.basicPower / 100 >= have - .01 ? 'Switch to basic service now' : `Switch to basic service at ${n0(s.switchAt)}% battery`) + (s.dark > .01 ? `. Still dark for ${hm(s.dark)}.` : '. It then stays on.')];
+    return ['No help', `Dark for ${hm(s.dark)}. ` + (site.lock === 'skip' ? 'You held the PG back.' : p.pgs >= Math.min(used.st.pgs, used.st.vehicles * used.st.perVehicle) ? 'No PG or vehicle space left.' : 'A trip would cost more than your limit, or arrive too late.')];
 }
 function drawToday() {
     const p = current(), P = main.plans, lower = p.sites.filter(s => s.at === null && s.basic > .01).length;
     put('f-today', ['cut', 'margin', 'pgs', 'vehicles', 'perVehicle', 'fuel'].map(k => field(k, st.settings[k], 't')).join(''));
-    $('t-head').textContent = p.sites.length ? `Send ${p.pgs} of ${many(st.settings.pgs, 'PG')}, lower service at ${many(lower, 'site')}` : 'No site needs help now';
+    $('t-head').textContent = p.sites.length ? `Send ${p.pgs} of ${many(used.st.pgs, 'PG')}, lower service at ${many(lower, 'site')}` : 'No site needs help now';
     $('t-big').textContent = n0(p.lost);
     $('t-sub').textContent = `customer-hours lost if the cut lasts ${hm(main.hours)}, the expected time plus your margin`;
     const list = [['No PGs, full service', P.nothing, false], ['PGs to the busiest sites', P.busiest, false], [P.yours ? 'Planner without your choices' : 'This plan', P.tool, !P.yours]];
@@ -87,12 +89,12 @@ function drawToday() {
         list.push(['Planner with your choices', P.yours, true]);
     const mx = Math.max(1, ...list.map(l => l[1].lost));
     $('t-cmp').innerHTML = list.map(([t, q, me]) => `<section class="${me ? 'me' : ''}"><div><b>${t}</b><b>${n0(q.lost)} lost</b></div><i style="width:${q.lost / mx * 100}%"></i><span class="soft">${tk(q.taka)}${q.saved > .5 && q.taka ? `, ${(q.taka / q.saved).toFixed(2)} taka per customer-hour saved` : ''}${q.wasted ? `, ${many(q.wasted, 'trip')} not needed` : ''}</span></section>`).join('');
-    $('t-note').textContent = `An hour on basic service counts as ${n0(st.settings.basicLoss)}% of an hour lost. Costs cover this cut only.`;
+    $('t-note').textContent = `An hour on basic service counts as ${n0(used.st.basicLoss)}% of an hour lost. Costs cover this cut only.`;
     $('t-routes').innerHTML = p.routes.length ? `<table class="stack">${table(['Vehicle', 'Stops in order', 'Distance', 'Cost'], p.routes.map(r => [`Vehicle ${r.vehicle}`, r.stops.map(s => `<b>${esc(name(s.site))}</b> ready after ${hm(s.at)}`).join('<br>'), `${n1(r.km)} km`, tk(r.taka)]), [2, 3])}</table><p class="soft" style="margin-top:10px">Total ${n1(p.km)} km, about ${n0(p.litres)} litres of PG fuel, ${tk(p.taka)}. Vehicles return to the depot.</p>` : '<p>No vehicle needs to go out.</p>';
-    const rows = [...p.sites].sort((a, b) => Number(b.at !== null) - Number(a.at !== null) || b.darkNothing * st.sites[b.site].customers - a.darkNothing * st.sites[a.site].customers);
+    const rows = [...p.sites].sort((a, b) => Number(b.at !== null) - Number(a.at !== null) || b.darkNothing * used.sites[b.site].customers - a.darkNothing * used.sites[a.site].customers);
     put('t-sites', table(['Site', 'Customers', 'Do this', 'Why', 'Your call'], rows.map(s => {
-        const [a, w] = advice(p, s), l = st.sites[s.site].lock;
-        return [`<b>${esc(name(s.site))}</b>`, n0(st.sites[s.site].customers), `<span class="act ${a === 'Send PG' ? 'acc' : a === 'No help' ? 'red' : ''}">${a}</span>`, w, `<select id="k${s.site}" data-lock="${s.site}" aria-label="Your call for ${esc(name(s.site))}">${[['auto', 'Planner decides'], ['send', 'Send PG'], ['skip', 'No PG']].map(o => `<option value="${o[0]}" ${o[0] === l ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>`];
+        const [a, w] = advice(p, s), l = used.sites[s.site].lock;
+        return [`<b>${esc(name(s.site))}</b>`, n0(used.sites[s.site].customers), `<span class="act ${a === 'Send PG' ? 'acc' : a === 'No help' ? 'red' : ''}">${a}</span>`, w, `<select id="k${s.site}" data-lock="${s.site}" aria-label="Your call for ${esc(name(s.site))}">${[['auto', 'Planner decides'], ['send', 'Send PG'], ['skip', 'No PG']].map(o => `<option value="${o[0]}" ${o[0] === l ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>`];
     }), [1]));
     drawMap(p);
 }
@@ -100,11 +102,11 @@ function drawMap(p) {
     const svg = $('map'), W = svg.clientWidth, H = 400;
     if (!W)
         return;
-    const pts = [[st.settings.depotLat, st.settings.depotLon], ...st.sites.map(s => [s.lat, s.lon])], la = pts.map(q => q[0]), lo = pts.map(q => q[1]);
+    const pts = [[used.st.depotLat, used.st.depotLon], ...used.sites.map(s => [s.lat, s.lon])], la = pts.map(q => q[0]), lo = pts.map(q => q[1]);
     const y0 = Math.min(...la), y1 = Math.max(...la), x0 = Math.min(...lo), x1 = Math.max(...lo), kx = Math.cos((y0 + y1) / 2 * Math.PI / 180), f = Math.min((W - 90) / Math.max(1e-6, (x1 - x0) * kx), (H - 60) / Math.max(1e-6, y1 - y0));
     const at = ([a, o]) => [W / 2 + (o - (x0 + x1) / 2) * kx * f, H / 2 - (a - (y0 + y1) / 2) * f], D = at(pts[0]), pos = (i) => at(pts[i + 1]), plan = new Map(p.sites.map(s => [s.site, s]));
     const lines = p.routes.map(r => `<polyline points="${[D, ...r.stops.map(s => pos(s.site)), D].map(q => q.map(v => v.toFixed(1)).join()).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2" ${r.vehicle % 2 ? '' : 'stroke-dasharray="7 5"'}/>`).join('');
-    const dots = st.sites.map((s, i) => {
+    const dots = used.sites.map((s, i) => {
         const [x, y] = pos(i), q = plan.get(i), R = 5 + Math.sqrt(Math.max(0, s.customers)) / 5;
         const fill = !q ? 'var(--panel)' : q.at !== null ? 'var(--acc)' : q.dark > .01 || q.basic > .01 ? 'var(--mid)' : 'var(--ink)';
         return `<circle cx="${x}" cy="${y}" r="${Math.min(R, 16)}" fill="${fill}" stroke="var(--ink)" stroke-width="1.5"><title>${esc(s.id)}: ${q ? advice(p, q)[0] : s.fixed && s.down ? 'own generator' : 'grid on'}</title></circle>${q?.at != null ? `<text x="${x}" y="${y - 20 < 14 ? y + 32 : y - 20}" text-anchor="middle" fill="var(--ink)" stroke="var(--panel)" stroke-width="4" paint-order="stroke" font-size="14" font-weight="600">${esc(s.id)}</text>` : ''}`;
@@ -123,7 +125,9 @@ const WHAT = [['pgs', 0, 8, 1], ['vehicles', 0, 6, 1], ['cut', 1, 12, .5], ['fue
 const whatSettings = () => ({ ...st.settings, ...st.what });
 function drawWhatFields() { put('f-what', WHAT.map(([k, a, b, s]) => { const v = whatSettings()[k]; return `<label for="w${k}">${LABEL[k]}: <span id="wo${k}">${v}</span><input type="range" id="w${k}" data-w="${k}" min="${a}" max="${Math.max(b, v)}" step="${s}" value="${v}"></label>`; }).join('')); }
 async function whatIf() {
-    const id = ++wseq, q = whatSettings(), w = await ask({ settings: q, sites: st.sites, log: [], only: 'whatif' });
+    if (!main)
+        return;
+    const id = ++wseq, q = whatSettings(), w = await ask({ settings: q, sites: used.raw.sites, log: [], only: 'whatif' });
     if (id !== wseq)
         return;
     const a = current(), b = w.plan, d = b.lost - a.lost, c = b.taka - a.taka, same = !Object.keys(st.what).some(k => st.what[k] !== st.settings[k]);
@@ -143,7 +147,7 @@ function drawFixes() {
     $('x-head').textContent = g.length ? `${many(g.length, 'site')} could be cheaper to fix than to keep sending PGs` : 'Sending PGs is the cheapest option for now';
     $('x-sub').textContent = g.length ? `Spending ${tk(buy)} would save ${tk(tot)} net over ${many(y, 'year')}, if each site got a PG in every cut and each cut lasted ${hm(main.hours)}.` : '';
     put('f-fix', ['batteryPrice', 'genPrice', 'years', 'cut', 'margin'].map(k => field(k, st.settings[k], 'x')).join(''));
-    put('x-table', table(['Site', 'Battery short by', 'Cuts per summer', `PG trips, ${y} yr`, `Battery, ${y} yr`, `Generator, ${y} yr`, 'Cheapest', 'Pays back in'], f.map(x => [`<b>${esc(name(x.site))}</b>`, hm(x.gap), n0(st.sites[x.site].cuts), n0(x.cost.pg), n0(x.cost.battery), n0(x.cost.generator), `<b class="${x.best === 'pg' ? '' : 'acc'}">${FIX[x.best]}</b>`, x.payback === null ? 'No purchase' : `${n1(x.payback)} yr`]), [1, 2, 3, 4, 5, 7]));
+    put('x-table', table(['Site', 'Battery short by', 'Cuts per summer', `PG trips, ${y} yr`, `Battery, ${y} yr`, `Generator, ${y} yr`, 'Cheapest', 'Pays back in'], f.map(x => [`<b>${esc(name(x.site))}</b>`, hm(x.gap), n0(used.sites[x.site].cuts), n0(x.cost.pg), n0(x.cost.battery), n0(x.cost.generator), `<b class="${x.best === 'pg' ? '' : 'acc'}">${FIX[x.best]}</b>`, x.payback === null ? 'No purchase' : `${n1(x.payback)} yr`]), [1, 2, 3, 4, 5, 7]));
 }
 const cell = (pre, i, k, v, text = false) => `<input type="${text ? 'text' : 'number'}" step="any" id="${pre}${i}-${k}" data-${pre}="${i}" data-k="${k}" value="${esc(v)}" aria-label="${k}, row ${i + 1}">`;
 const LK = ['cut', 'battery', 'pgHours', 'litres', 'km'];
@@ -171,19 +175,22 @@ function summary() {
 }
 function drawSummary() { $('s-body').innerHTML = `<h2>Summary for the manager</h2>` + summary().map(([h, t]) => `<div><h3>${h}</h3>${t.split('\n').map(x => `<p style="margin-top:4px">${esc(x)}</p>`).join('')}</div>`).join('') + `<p class="soft">${st.edited ? 'Based on the values entered in this tool.' : 'Based on demo data, so these are not real savings.'} Check on site before acting.</p>`; }
 const sides = {};
-let plansNow = null, clock = 0, timer = 0, rseq = 0, played = false, known = '';
-const room = () => Math.min(st.settings.pgs, st.settings.vehicles * st.settings.perVehicle);
-const downSites = () => st.sites.map((s, i) => ({ s, i })).filter(q => q.s.down && !q.s.fixed).sort((a, b) => b.s.customers - a.s.customers);
+let clock = 0, timer = 0, rseq = 0, played = false, tested = '';
+/** The two plans on screen, with the cut they were made for. */
+let scene = null;
+const room = () => Math.min(used.st.pgs, used.st.vehicles * used.st.perVehicle);
+const downSites = () => used.sites.map((s, i) => ({ s, i })).filter(q => q.s.down && !q.s.fixed).sort((a, b) => b.s.customers - a.s.customers);
 const busy = () => downSites().slice(0, room()).map(q => q.s.id);
 const picks = () => { const ok = downSites().map(q => q.s.id); return (st.picks ?? busy()).filter(p => ok.includes(p)).slice(0, room()); };
 async function replay() {
-    const id = ++rseq, mine = new Set(picks()), sites = st.sites.map(s => ({ ...s, lock: mine.has(s.id) ? 'send' : 'skip', basicOk: s.basicOk && st.low }));
-    const key = JSON.stringify([st.settings, st.sites]), fresh = key !== known;
-    const [a, b] = await Promise.all([ask({ settings: st.settings, sites, log: [] }), !fresh && plansNow ? plansNow.c : ask({ settings: st.settings, sites: st.sites.map(s => ({ ...s, lock: 'auto' })), log: [] }).then(m => m.plans.tool)]);
+    if (!main)
+        return;
+    const id = ++rseq, cut = used, c = main.plans.tool, mine = new Set(picks());
+    const sites = cut.raw.sites.map((s, i) => ({ ...s, lock: mine.has(cut.sites[i].id) ? 'send' : 'skip', basicOk: s.basicOk && st.low }));
+    const y = await ask({ settings: cut.raw.settings, sites, log: [], only: 'yours' });
     if (id !== rseq)
         return;
-    plansNow = { y: a.plans.yours ?? a.plans.nothing, c: b };
-    known = key;
+    scene = { y, c, cut };
     put('f-rep', ['cut', 'pgs', 'vehicles'].map(k => field(k, st.settings[k], 'p')).join(''));
     drawPicks();
     stop();
@@ -194,12 +201,26 @@ async function replay() {
         if (!matchMedia('(prefers-reduced-motion:reduce)').matches && (location.hash.slice(1) || 'replay') === 'replay')
             play();
     }
-    // The 14-day test does not depend on your picks, so it runs again only when sites or settings change.
-    if (!fresh)
+}
+/** The 14-day test does not depend on your picks or trips, so it runs again only when sites or settings change. */
+async function test() {
+    const { settings, sites } = used.raw, key = JSON.stringify([settings, sites]);
+    if (key === tested)
         return;
-    const t = await ask({ settings: st.settings, sites: st.sites, log: [], only: 'test' });
-    if (key === known)
-        drawTest(t);
+    tested = key;
+    lastTest = null;
+    $('q-sub').textContent = 'Running the 28 cuts…';
+    try {
+        drawTest(await ask({ settings, sites, log: [], only: 'test' }));
+    }
+    catch (e) {
+        if (key === tested) {
+            tested = '';
+            if (!(e instanceof Replaced))
+                $('q-sub').textContent = 'The 28 cuts could not be run. The figures below are from before your last change.';
+        }
+        throw e;
+    }
 }
 function drawPicks() {
     const mine = picks();
@@ -208,6 +229,8 @@ function drawPicks() {
     put('picks', downSites().map(({ s, i }) => `<button id="pk${i}" data-pick="${esc(s.id)}" aria-pressed="${mine.includes(s.id)}"><b>${esc(s.id)}</b><small>${n0(s.customers)} customers, ${n1(s.battery * s.charge / 100)} h battery</small></button>`).join('') || '<p>No site is without grid. Mark some in “Sites and costs”.</p>');
 }
 function pick(id) {
+    if (!main)
+        return;
     const p = picks();
     if (p.includes(id))
         st.picks = p.filter(x => x !== id);
@@ -221,51 +244,33 @@ function pick(id) {
     save();
     replay().catch(fail);
 }
-/** What a site is doing at time t: 2 full, 1 basic, 0 dark, 3 on a PG. */
-function stateAt(s, t) {
-    if (s.at !== null && t >= s.at)
-        return 3;
-    const until = s.at === null ? main.hours : Math.min(main.hours, s.at), full = s.full - (main.hours - until);
-    return t < full - 1e-6 ? 2 : t < full + s.basic - 1e-6 ? 1 : s.dark > 1e-6 && t >= until - s.dark - 1e-6 ? 0 : s.basic > 0 ? 1 : 2;
-}
-function lostBy(p, t) {
-    const q = st.settings;
-    return p.sites.reduce((a, s) => {
-        const until = s.at === null ? main.hours : Math.min(main.hours, s.at), full = s.full - (main.hours - until), end = Math.min(t, until);
-        const basic = Math.min(Math.max(0, end - full), s.basic), dark = Math.max(0, Math.min(s.dark, end - full - s.basic)), site = st.sites[s.site];
-        return a + site.customers * (q.basicLoss / 100 * basic + (1 - site.cover / 100) * dark);
-    }, 0);
-}
-function takaBy(p, t) {
-    if (t <= 0)
-        return 0;
-    const f = st.settings.litres * st.settings.fuel, ran = (h) => p.sites.reduce((a, s) => a + (s.at === null ? 0 : Math.max(0, h - s.at)), 0) * f;
-    return p.taka - ran(main.hours) + ran(Math.min(t, main.hours));
-}
-const layout = (W, H) => {
-    const pts = [[st.settings.depotLat, st.settings.depotLon], ...st.sites.map(s => [s.lat, s.lon])], la = pts.map(q => q[0]), lo = pts.map(q => q[1]);
+const layout = ({ st, sites }, W, H) => {
+    const pts = [[st.depotLat, st.depotLon], ...sites.map(s => [s.lat, s.lon])], la = pts.map(q => q[0]), lo = pts.map(q => q[1]);
     const y0 = Math.min(...la), y1 = Math.max(...la), x0 = Math.min(...lo), x1 = Math.max(...lo), sx = (W - 76) / Math.max(1e-6, x1 - x0), sy = (H - 76) / Math.max(1e-6, y1 - y0);
     return pts.map(([a, o]) => [38 + (o - x0) * sx, H - 38 - (a - y0) * sy]);
 };
 function buildScenes() {
-    if (!plansNow || !main)
+    if (!scene)
         return;
+    const { cut } = scene;
     for (const k of ['y', 'c']) {
-        const svg = $(k + '-map'), W = svg.clientWidth, H = svg.clientHeight, plan = plansNow[k];
-        if (!W)
+        const svg = $(k + '-map'), W = svg.clientWidth, H = svg.clientHeight, plan = scene[k];
+        if (!W) {
+            delete sides[k];
             continue;
+        } // this screen is hidden; it is drawn when it opens
         const focus = svg.contains(document.activeElement) ? document.activeElement.dataset.at : null;
-        const P = layout(W, H), pos = (i) => P[i + 1], mine = new Map(plan.sites.map(s => [s.site, s])), size = (c) => 9 + Math.sqrt(c) * .62;
+        const P = layout(cut, W, H), pos = (i) => P[i + 1], mine = new Map(plan.sites.map(s => [s.site, s])), size = (c) => 9 + Math.sqrt(c) * .62;
         svg.innerHTML = `<defs><radialGradient id="${k}g"><stop offset="0" stop-color="#ffd58a" stop-opacity=".85"/><stop offset=".35" stop-color="#ffb84d" stop-opacity=".32"/><stop offset="1" stop-color="#ffb84d" stop-opacity="0"/></radialGradient><radialGradient id="${k}p"><stop offset="0" stop-color="#22e6f2" stop-opacity=".8"/><stop offset=".4" stop-color="#22e6f2" stop-opacity=".25"/><stop offset="1" stop-color="#22e6f2" stop-opacity="0"/></radialGradient></defs>`
             + plan.routes.map(r => `<polyline points="${[P[0], ...r.stops.map(s => pos(s.site)), P[0]].map(q => q.join()).join(' ')}" fill="none" stroke="#22e6f2" stroke-opacity=".38" stroke-dasharray="3 5"/>`).join('')
-            + st.sites.map((s, i) => {
+            + cut.sites.map((s, i) => {
                 const [x, y] = pos(i), m = mine.get(i);
                 if (!m)
                     return `<circle cx="${x}" cy="${y}" r="4" fill="#3b444b"/>`;
                 const R = 9, len = 2 * Math.PI * R;
                 return `<g data-n="${i}" ${k === 'y' ? `data-pick="${esc(s.id)}" data-at="${i}" role="button" tabindex="0" aria-pressed="${m.at !== null}"` : ''} aria-label="${esc(s.id)}, ${n0(s.customers)} customers, ${n1(s.battery * s.charge / 100)} hours battery"><title>${esc(s.id)}: ${n0(s.customers)} customers, ${n1(s.battery * s.charge / 100)} h battery</title><circle class="glow" cx="${x}" cy="${y}" r="${size(s.customers) * 1.9}"/><circle class="core" cx="${x}" cy="${y}" r="5"/><circle cx="${x}" cy="${y}" r="${R}" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="2.5"/><circle class="ring" cx="${x}" cy="${y}" r="${R}" fill="none" stroke-width="2.5" stroke-dasharray="${len}" transform="rotate(-90 ${x} ${y})"/><circle class="hit" cx="${x}" cy="${y}" r="20" fill="transparent"/></g>`;
             }).join('')
-            + plan.sites.filter(s => s.at !== null).map(s => { const [x, y] = pos(s.site); return `<text x="${Math.min(W - 34, Math.max(34, x))}" y="${y < 40 ? y + 28 : y - 17}">${esc(st.sites[s.site].id)}</text>`; }).join('')
+            + plan.sites.filter(s => s.at !== null).map(s => { const [x, y] = pos(s.site); return `<text x="${Math.min(W - 34, Math.max(34, x))}" y="${y < 40 ? y + 28 : y - 17}">${esc(cut.sites[s.site].id)}</text>`; }).join('')
             + `<rect x="${P[0][0] - 7}" y="${P[0][1] - 7}" width="14" height="14" fill="#0a0d10" stroke="#f1efe9" stroke-width="1.5"/><text x="${P[0][0]}" y="${P[0][1] + 24}" style="font-weight:400">Depot</text>`
             + plan.routes.map(r => `<g class="car" data-v="${r.vehicle}"><circle r="8" fill="#22e6f2"/><rect x="-4.5" y="-3" width="9" height="6" rx="1" fill="#04181a"/></g>`).join('');
         const cars = [...svg.querySelectorAll('.car')];
@@ -277,11 +282,11 @@ function buildScenes() {
     }
     frame();
 }
-function eventsBy(p, t) {
+function eventsBy(c, p, t) {
     const e = [];
     for (const s of p.sites) {
-        const id = name(s.site), until = s.at === null ? main.hours : Math.min(main.hours, s.at), full = s.full - (main.hours - until);
-        if (s.at !== null && s.at <= main.hours)
+        const id = c.sites[s.site].id, { until, full } = phases(c, s);
+        if (s.at !== null && s.at <= c.hours)
             e.push([s.at, `PG running at ${id}`]);
         if (s.basic > .01)
             e.push([full, `${id} drops to basic service`]);
@@ -291,17 +296,18 @@ function eventsBy(p, t) {
     return e.filter(x => x[0] <= t + 1e-6).sort((a, b) => b[0] - a[0])[0];
 }
 function frame() {
-    const t = clock, power = st.settings.basicPower / 100;
+    if (!scene)
+        return;
+    const t = clock, { cut } = scene;
     for (const k of ['y', 'c']) {
         const S = sides[k];
         if (!S)
             continue;
         let dark = 0;
         for (const q of S.sites) {
-            const v = stateAt(q.s, t), site = st.sites[q.s.site], have = site.battery * site.charge / 100;
+            const v = stateAt(cut, q.s, t), left = batteryLeft(cut, q.s, t);
             if (!v)
                 dark++;
-            const until = q.s.at === null ? main.hours : Math.min(main.hours, q.s.at), full = q.s.full - (main.hours - until), run = Math.min(t, until), used = Math.min(run, full) + Math.min(Math.max(0, run - full), q.s.basic) * power, left = site.battery ? Math.max(0, have - used) / site.battery : 0;
             q.glow.setAttribute('fill', `url(#${k}${v === 3 ? 'p' : 'g'})`);
             q.glow.setAttribute('opacity', ['0', '.38', '1', '1'][v]);
             q.core.setAttribute('fill', ['#0a0d10', '#8a6a35', '#ffe7ba', '#22e6f2'][v]);
@@ -311,7 +317,7 @@ function frame() {
             q.ring.setAttribute('stroke-dasharray', `${(v === 3 ? 1 : left) * q.len} ${q.len}`);
         }
         for (const c of S.cars) {
-            const setup = st.settings.setup, out = c.r.stops.at(-1).at, back = c.r.km / st.settings.speed - (out - c.r.stops.length * setup);
+            const setup = cut.st.setup, out = c.r.stops.at(-1).at, back = c.r.km / cut.st.speed - (out - c.r.stops.length * setup);
             let leave = 0, i = 0;
             while (i < c.r.stops.length && t > c.r.stops[i].at)
                 leave = c.r.stops[i++].at;
@@ -319,27 +325,27 @@ function frame() {
             c.el.setAttribute('transform', `translate(${a[0] + (b[0] - a[0]) * f} ${a[1] + (b[1] - a[1]) * f})`);
             c.el.setAttribute('opacity', t <= 0 || t >= out + back ? '0' : '1');
         }
-        $(k + '-lost').textContent = n0(lostBy(S.plan, t));
-        $(k + '-taka').textContent = n0(takaBy(S.plan, t));
-        const e = eventsBy(S.plan, t);
+        $(k + '-lost').textContent = n0(lostBy(cut, S.plan, t));
+        $(k + '-taka').textContent = n0(takaBy(cut, S.plan, t));
+        const e = eventsBy(cut, S.plan, t);
         $(k + '-ev').textContent = `${S.sites.length ? `${many(dark, 'site')} dark now.` : ''} ${e && t > 0 ? `${hm(e[0])}: ${e[1]}.` : ''}`;
     }
     $('clk').textContent = hm(t);
     const r = $('clock');
-    r.max = String(main.hours);
+    r.max = String(cut.hours);
     r.value = String(t);
-    $('verdict').textContent = t >= main.hours - .005 ? verdict() : t > 0 ? soFar() : `The cut will last ${hm(main.hours)}. Press Play.`;
+    $('verdict').textContent = t >= cut.hours - .005 ? verdict() : t > 0 ? soFar() : `The cut will last ${hm(cut.hours)}. Press Play.`;
 }
 function soFar() {
-    if (!plansNow)
+    if (!scene)
         return '';
-    const d = Math.round(lostBy(plansNow.y, clock)) - Math.round(lostBy(plansNow.c, clock)), m = Math.round(takaBy(plansNow.y, clock)) - Math.round(takaBy(plansNow.c, clock));
+    const { y, c, cut } = scene, d = Math.round(lostBy(cut, y, clock)) - Math.round(lostBy(cut, c, clock)), m = Math.round(takaBy(cut, y, clock)) - Math.round(takaBy(cut, c, clock));
     return `So far, ${d ? `${n0(Math.abs(d))} ${d > 0 ? 'more' : 'fewer'} customer-hours lost` : 'the same service'} than the planner`.replace('the same service than', 'the same service as') + `, for ${m ? `${n0(Math.abs(m))} taka ${m > 0 ? 'more' : 'less'}` : 'the same cost'}.`;
 }
 function verdict() {
-    if (!plansNow)
+    if (!scene)
         return '';
-    const { y, c } = plansNow, d = y.lost - c.lost, m = y.taka - c.taka, D = n0(Math.abs(d)), M = n0(Math.abs(m)) + ' taka', less = c.lost > 0 || y.lost > 0;
+    const { y, c, cut } = scene, d = y.lost - c.lost, m = y.taka - c.taka, D = n0(Math.abs(d)), M = n0(Math.abs(m)) + ' taka', less = c.lost > 0 || y.lost > 0;
     if (!less)
         return 'Nobody lost service, whichever plan you use.';
     if (Math.abs(d) < .5 && Math.abs(m) < .5)
@@ -347,19 +353,23 @@ function verdict() {
     if (d < -.5 && m <= .5)
         return `You beat the planner: ${D} fewer customer-hours lost, and no extra cost.`;
     if (d < -.5)
-        return `You lost ${D} fewer customer-hours, but paid ${M} more. That is ${(m / -d).toFixed(1)} taka for each one saved, and the planner stops at ${n1(st.settings.limit)}.`;
+        return `You lost ${D} fewer customer-hours, but paid ${M} more. That is ${(m / -d).toFixed(1)} taka for each one saved, and the planner stops at ${n1(cut.st.limit)}.`;
     if (Math.abs(d) < .5)
         return `Same service, but your plan cost ${M} ${m > 0 ? 'more' : 'less'}.`;
     return m >= -.5 ? `The planner lost ${D} fewer customer-hours${m > .5 ? ` and spent ${M} less` : ' for the same money'}. Try other sites.` : `The planner lost ${D} fewer customer-hours, for ${M} more. Try other sites.`;
 }
-function setClock(t) { clock = Math.max(0, Math.min(main.hours, t)); frame(); }
+function setClock(t) { if (!scene)
+    return; clock = Math.max(0, Math.min(scene.cut.hours, t)); frame(); }
 function stop() { cancelAnimationFrame(timer); timer = 0; $('play').textContent = 'Play'; }
 function play() {
-    if (clock >= main.hours - .005)
+    if (!scene)
+        return;
+    const { hours } = scene.cut;
+    if (clock >= hours - .005)
         clock = 0;
     $('play').textContent = 'Pause';
     let last = performance.now();
-    const step = (now) => { setClock(clock + Math.min(100, now - last) / 1000 * main.hours / 11); last = now; if (clock >= main.hours)
+    const step = (now) => { setClock(clock + Math.min(100, now - last) / 1000 * hours / 11); last = now; if (clock >= hours)
         stop();
     else
         timer = requestAnimationFrame(step); };
@@ -395,8 +405,9 @@ function page() {
         void whatIf().catch(fail);
     }
 }
+const mark = () => { $('mark').textContent = st.edited ? 'Values changed by you. Prices and sites you have not changed are demo values.' : 'Demo data: invented sites, positions, trips and prices.'; };
 function draw() {
-    $('mark').textContent = st.edited ? 'Values changed by you. Prices and sites you have not changed are demo values.' : 'Demo data: invented sites, positions, trips and prices.';
+    mark();
     $('foot').textContent = `Calculated by the ${python ? 'Python engine on this computer' : 'browser version of the Python engine'}. Not included: traffic jams, fuel already in PGs, second trips by the same vehicle, and neighbours that are down themselves.`;
     drawToday();
     drawWhatFields();
@@ -424,6 +435,7 @@ function paste(id, msg, cols) {
     $(msg).textContent = `${many(rows.length, 'row')} loaded.`;
     return rows;
 }
+let sliding;
 const yes = (v) => /^(y|yes|true|1)$/i.test(v);
 document.addEventListener('change', e => {
     const t = e.target, d = t.dataset;
@@ -454,18 +466,22 @@ for (const ev of ['click', 'keydown'])
 $('clock').addEventListener('input', e => { stop(); setClock(+e.target.value); });
 $('p-low').addEventListener('change', e => { st.low = e.target.checked; save(); replay().catch(fail); });
 document.addEventListener('input', e => { const t = e.target, k = t.dataset.w; if (!k)
-    return; st.what[k] = +t.value; $('wo' + k).textContent = t.value; save(); whatIf().catch(fail); });
+    return; st.what[k] = +t.value; $('wo' + k).textContent = t.value; save(); clearTimeout(sliding); sliding = setTimeout(() => whatIf().catch(fail), 120); });
 document.addEventListener('click', e => {
     const t = e.target.closest('button');
     if (!t)
         return;
     const d = t.dataset;
+    // Redraw the shorter table at once, so a quick second click cannot hit the wrong row.
     if (d.delS) {
         st.sites.splice(+d.delS, 1);
+        drawInputs();
         void update();
     }
     else if (d.delL) {
         st.log.splice(+d.delL, 1);
+        main.review.rows.splice(+d.delL, 1);
+        drawReview();
         void update();
     }
     else if (t.id === 'play')
@@ -482,6 +498,8 @@ document.addEventListener('click', e => {
         save();
         replay().catch(fail);
     }
+    else if (t.id.startsWith('copy') && !main)
+        return;
     else if (t.id === 'copyD')
         void copy(t, current().routes.map(r => `Vehicle ${r.vehicle} (${n1(r.km)} km): ` + r.stops.map((s, i) => `${i + 1}. ${name(s.site)}, ready after ${hm(s.at)}`).join('; ')).concat(current().sites.filter(s => s.at === null && s.basic > .01).map(s => `${name(s.site)}: ${advice(current(), s)[1]}`)).join('\n'));
     else if (t.id === 'copyS')

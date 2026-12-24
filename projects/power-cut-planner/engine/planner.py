@@ -74,82 +74,145 @@ def site_result(st, s, hours, arrival, reduce):
             "lost": s["customers"] * (loss * basic + (1 - cover) * dark)}
 
 
+def distances(st, sites):
+    """Road km between every pair of sites. The depot is the last row and column, so index -1 finds it."""
+    pts = [(s["lat"], s["lon"]) for s in sites] + [(st["depotLat"], st["depotLon"])]
+    out = [[0.0] * len(pts) for _ in pts]
+    for a in range(len(pts)):
+        for b in range(a):
+            out[a][b] = out[b][a] = km(st, pts[a], pts[b])
+    return out
+
+
+WORK = 400000  # most route checks in one search; a count, not a time limit, so both engines stop at the same point
+
+
 class Dispatch:
     """Chooses PG sites and vehicle routes. Score = customer-hours lost + taka / limit; lower is better."""
 
-    def __init__(self, st, sites, reduce=True):
+    def __init__(self, st, sites, reduce=True, dist=None):
         self.st, self.sites, self.reduce = st, sites, reduce
         self.hours = st["cut"] + st["margin"]
         self.need = [i for i, s in enumerate(sites) if s["down"] and not s["fixed"]]
         self.alone = {i: site_result(st, sites[i], self.hours, None, reduce)["lost"] for i in self.need}
-        depot = (st["depotLat"], st["depotLon"])
-        pts = {-1: depot, **{i: (sites[i]["lat"], sites[i]["lon"]) for i in self.need}}
-        self.dist = {(a, b): km(st, pts[a], pts[b]) for a in pts for b in pts}
+        self.dist = dist or distances(st, sites)
+        self.pool = [i for i in self.need if sites[i]["lock"] != "skip"]
+        self.must = {i for i in self.pool if sites[i]["lock"] == "send"}
+        self.lists, self.settled, self.work, self.pgs = {}, {}, 0, st["pgs"]
+        power, loss = st["basicPower"] / 100, st["basicLoss"] / 100
+        self.facts = {}  # what cost() needs to know about each site
+        for i in self.need:
+            s, open_ = sites[i], 1 - sites[i]["cover"] / 100
+            self.facts[i] = (s["battery"] * s["charge"] / 100, reduce and s["basicOk"] and open_ * (1 - power) > loss,
+                             s["customers"] * loss, s["customers"] * open_, self.alone[i])
+
+    def cost(self, stops):
+        """Score of one vehicle's route, relative to sending nobody. Same rules as site_result, but only the total."""
+        if not stops:
+            return 0.0
+        st, hours, dist, facts = self.st, self.hours, self.dist, self.facts
+        speed, setup, power = st["speed"], st["setup"], st["basicPower"] / 100
+        t = road = run = score = 0.0
+        at = -1
+        for i in stops:
+            d = dist[at][i]
+            road += d
+            t += d / speed + setup
+            until = hours
+            if t < hours:
+                run += hours - t
+                until = t
+            have, stretch, per_basic, per_dark, alone = facts[i]
+            score -= alone
+            if until > have:
+                dark = until - have
+                if stretch:
+                    basic = min(dark / (1 - power), have / power)
+                    dark = max(0.0, until - (have - basic * power) - basic)
+                    score += per_basic * basic
+                score += per_dark * dark
+            at = i
+        road += dist[at][-1]
+        return score + (road * st["perKm"] + st["crew"] + run * st["litres"] * st["fuel"]) / st["limit"]
 
     def route(self, stops):
-        """(score relative to sending nobody, kilometres, taka, arrival hours) for one vehicle."""
+        """(kilometres, taka, arrival hours) for one vehicle."""
         if not stops:
-            return 0.0, 0.0, 0.0, []
-        st, t, road, at, fuel, score, arrivals = self.st, 0.0, 0.0, -1, 0.0, 0.0, []
+            return 0.0, 0.0, []
+        st, t, road, at, fuel, arrivals = self.st, 0.0, 0.0, -1, 0.0, []
         for i in stops:
-            road += self.dist[at, i]
-            t += self.dist[at, i] / st["speed"] + st["setup"]
+            road += self.dist[at][i]
+            t += self.dist[at][i] / st["speed"] + st["setup"]
             arrivals.append(t)
             fuel += max(0.0, self.hours - t) * st["litres"]
-            score += site_result(st, self.sites[i], self.hours, t, self.reduce)["lost"] - self.alone[i]
             at = i
-        road += self.dist[at, -1]
-        taka = road * st["perKm"] + st["crew"] + fuel * st["fuel"]
-        return score + taka / st["limit"], road, taka, arrivals
+        road += self.dist[at][-1]
+        return road, road * st["perKm"] + st["crew"] + fuel * st["fuel"], arrivals
 
-    def best_insert(self, routes, i, by_road=False):
-        best = None
-        for v, r in enumerate(routes):
-            if len(r) >= self.st["perVehicle"]:
-                continue
-            old = self.route(r)
-            for k in range(len(r) + 1):
-                new = self.route(r[:k] + [i] + r[k:])
-                gain = new[1] - old[1] if by_road else new[0] - old[0]
-                if best is None or gain < best[0] - EPS:
-                    best = (gain, v, k)
-        return best
+    def options(self, r):
+        """Every site that could join route r, as (gain, site, place), best first, and the same by site. Worked out once per route."""
+        key = tuple(r)
+        if key not in self.lists:
+            old, by = self.cost(r), {}
+            for i in self.pool:
+                if i in r:
+                    continue
+                best = None
+                for k in range(len(r) + 1):
+                    gain = self.cost(r[:k] + [i] + r[k:]) - old
+                    if best is None or gain < best[0] - EPS:
+                        best = (gain, i, k)
+                by[i] = best
+            self.work += len(by) * (len(r) + 1)
+            self.lists[key] = (sorted(by.values()), by)
+        return self.lists[key]
 
-    def fill(self, routes, pool, must):
+    def fill(self, routes, skip=-1):
         """Add the most useful site again and again; sites in `must` go in first, whatever they cost."""
-        while sum(map(len, routes)) < self.st["pgs"]:
-            left = [i for i in pool if not any(i in r for r in routes)]
-            forced = [i for i in left if i in must]
-            best = None
-            for i in forced or left:
-                b = self.best_insert(routes, i)
-                if b and (best is None or b[0] < best[0] - EPS):
-                    best = b + (i,)
+        used, room = {i for r in routes for i in r}, self.st["perVehicle"]
+        while len(used) < self.pgs:
+            forced, best = bool(self.must - used), None
+            self.work += len(routes)
+            for v, r in enumerate(routes):
+                if len(r) >= room:
+                    continue
+                for gain, i, k in self.options(r)[0]:
+                    if best and gain > best[0] + EPS:
+                        break
+                    if i in used or i == skip or (forced and i not in self.must):
+                        continue
+                    if best is None or gain < best[0] - EPS or i < best[3]:  # equal gains: the first site in the list
+                        best = (gain, v, k, i)
             if best is None or (not forced and best[0] > -EPS):
                 break
             routes[best[1]].insert(best[2], best[3])
+            used.add(best[3])
         return routes
 
     def score(self, routes):
-        return sum(self.route(r)[0] for r in routes)
+        return sum(self.cost(r) for r in routes)
 
-    def optimise(self):
+    def optimise(self, pgs=None):
         """Improve a first plan, then force in each unused site in turn, in case a different set of stops is better."""
-        pool = [i for i in self.need if self.sites[i]["lock"] != "skip"]
-        must = {i for i in pool if self.sites[i]["lock"] == "send"}
-        routes, best = self.polish([[] for _ in range(self.st["vehicles"])], pool, must)
+        self.pgs, self.settled, self.work = self.st["pgs"] if pgs is None else pgs, {}, 0
+        routes, best = self.polish([[] for _ in range(self.st["vehicles"])])
         for _ in range(6):
             stops, found = [i for r in routes for i in r], None
-            for i in [i for i in pool if i not in stops][:40]:
+            for i in [i for i in self.pool if i not in stops][:40]:
                 # with no room left, free a place by trying without each stop
-                bases = [routes] if len(stops) < self.st["pgs"] else [[[k for k in r if k != j] for r in routes] for j in stops if j not in must]
+                bases = [routes] if len(stops) < self.pgs else [[[k for k in r if k != j] for r in routes] for j in stops if j not in self.must]
                 for base in bases:
-                    b = self.best_insert(base, i)
-                    if not b:
+                    b = None
+                    for v, r in enumerate(base):
+                        if len(r) < self.st["perVehicle"]:
+                            gain, _, k = self.options(r)[1][i]
+                            if b is None or gain < b[0] - EPS:
+                                b = (gain, v, k)
+                    if not b or self.work > WORK:
                         continue
                     t = [r[:] for r in base]
                     t[b[1]].insert(b[2], i)
-                    t, v = self.polish(t, pool, must)
+                    t, v = self.polish(t)
                     if v < best - 1e-7:
                         best, found = v, t
             if found is None:
@@ -157,18 +220,26 @@ class Dispatch:
             routes = found
         return self.report(routes)
 
-    def polish(self, routes, pool, must):
-        routes = self.fill([r[:] for r in routes], pool, must)
-        best = self.score(routes)
-        for _ in range(20):  # take stops out, one or two at a time, and refill while that helps
+    def polish(self, routes):
+        """Take stops out, one or two at a time, and refill while that helps."""
+        routes = self.fill([r[:] for r in routes])
+        best, seen = self.score(routes), []
+        for _ in range(20):
+            key = tuple(sorted(map(tuple, routes)))
+            if key in self.settled:  # this plan was improved before, so the end result is known
+                routes, best = self.settled[key]
+                break
+            seen.append(key)
             stops, found = [i for r in routes for i in r], None
             for out in [(a,) for a in stops] + [(a, b) for n, a in enumerate(stops) for b in stops[n + 1:]]:
+                if self.work > WORK:
+                    break
                 base = [[i for i in r if i not in out] for r in routes]
-                tries = [self.fill([r[:] for r in base], pool, must)]
-                if len(out) == 1 and out[0] not in must:
-                    tries.append(self.fill([r[:] for r in base], [i for i in pool if i != out[0]], must))
+                tries = [self.fill([r[:] for r in base])]
+                if len(out) == 1 and out[0] not in self.must:
+                    tries.append(self.fill(base, out[0]))
                 for t in tries:
-                    if must & set(stops) - {i for r in t for i in r}:
+                    if self.must & set(stops) - {i for r in t for i in r}:
                         continue
                     v = self.score(t)
                     if v < best - 1e-7:
@@ -176,6 +247,8 @@ class Dispatch:
             if found is None:
                 break
             routes = found
+        for key in seen:
+            self.settled[key] = (routes, best)
         return routes, best
 
     def habit(self, order):
@@ -183,14 +256,19 @@ class Dispatch:
         routes = [[] for _ in range(self.st["vehicles"])]
         room = min(self.st["pgs"], self.st["vehicles"] * self.st["perVehicle"])
         for i in sorted(self.need, key=lambda i: order(self.sites[i]))[:room]:
-            _, v, k = self.best_insert(routes, i, by_road=True)
-            routes[v].insert(k, i)
+            best = None
+            for v, r in enumerate(routes):
+                for k in range(len(r) + 1) if len(r) < self.st["perVehicle"] else ():
+                    extra = self.route(r[:k] + [i] + r[k:])[0] - self.route(r)[0]
+                    if best is None or extra < best[0] - EPS:
+                        best = (extra, v, k)
+            routes[best[1]].insert(best[2], i)
         return self.report(routes)
 
     def report(self, routes):
         arrival, out, road, taka = {}, [], 0.0, 0.0
         for v, r in enumerate(routes):
-            _, d, c, at = self.route(r)
+            d, c, at = self.route(r)
             road, taka = road + d, taka + c
             arrival.update(zip(r, at))
             if r:
@@ -216,11 +294,11 @@ def shortest(s):
 
 
 def plans(st, sites):
-    free = [dict(s, lock="auto") for s in sites]
-    out = {"nothing": Dispatch(dict(st, pgs=0), free, False).report([]), "busiest": Dispatch(st, free, False).habit(busiest),
-           "tool": Dispatch(st, free).optimise()}
+    free, dist = [dict(s, lock="auto") for s in sites], distances(st, sites)
+    simple = Dispatch(st, free, False, dist)
+    out = {"nothing": simple.report([]), "busiest": simple.habit(busiest), "tool": Dispatch(st, free, True, dist).optimise()}
     if any(s["lock"] != "auto" for s in sites):
-        out["yours"] = Dispatch(st, sites).optimise()
+        out["yours"] = Dispatch(st, sites, True, dist).optimise()
     return out
 
 
@@ -275,7 +353,7 @@ CUTS, RECHARGE = 28, 8  # two cuts a day for 14 days; hours of grid power to fil
 
 def fortnight(st, sites):
     """The same 28 random cuts for four rules. A rule never knows how long the cut will really last."""
-    seed, cuts = 20261, []
+    seed, cuts, dist = 20261, [], distances(st, sites)
 
     def rnd():
         nonlocal seed
@@ -292,7 +370,7 @@ def fortnight(st, sites):
             rest = max(0.0, 12 - last)
             charge = [min(100, c + 100 * rest / RECHARGE) for c in charge]
             now = [dict(s, charge=c, down=h, lock="auto") for s, c, h in zip(sites, charge, hit)]
-            d = Dispatch(st, now, rule != "habit")
+            d = Dispatch(st, now, rule != "habit", dist)
             p = d.optimise() if rule == "planner" else d.habit(shortest if rule == "shortest" else busiest)
             total = 0.0
             for r in p["sites"]:
@@ -312,11 +390,14 @@ def fortnight(st, sites):
 def run(request):
     st, sites, log = clean(request)
     if request.get("only") == "whatif":
-        curve = []
+        d, curve = Dispatch(st, sites), []
+        plan = d.optimise()
         for n in range(9):
-            p = Dispatch(dict(st, pgs=n), sites).optimise()
+            p = plan if n == st["pgs"] else d.optimise(n)
             curve.append({"pgs": n, "used": p["pgs"], "lost": p["lost"], "taka": p["taka"]})
-        return {"plan": Dispatch(st, sites).optimise(), "curve": curve}
+        return {"plan": plan, "curve": curve}
+    if request.get("only") == "yours":
+        return Dispatch(st, sites).optimise()
     if request.get("only") == "test":
         return fortnight(st, sites)
     return {"hours": st["cut"] + st["margin"], "plans": plans(st, sites), "fixes": fixes(st, sites), "review": review(st, log)}

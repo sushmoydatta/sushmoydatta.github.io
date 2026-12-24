@@ -22,7 +22,8 @@ export function num(v: unknown, [d, lo, hi]: Rule): number {
 }
 const pick = (r: any, rules: Record<string, Rule>) => Object.fromEntries(Object.entries(rules).map(([k, rule]) => [k, num(r?.[k], rule)]));
 
-function clean(q: Request) {
+/** Exactly what the engine works with: values in range, and the extra battery and cover added to each site. */
+export function clean(q: Request) {
   const st: Settings = pick(q.settings, SETTINGS);
   for (const k of ['pgs', 'vehicles', 'perVehicle']) st[k] = Math.trunc(st[k]);
   const sites = (q.sites ?? []).slice(0, 300).map(r => {
@@ -52,92 +53,134 @@ function siteResult(st: Settings, s: Site, hours: number, arrival: number | null
   return { full: full + hours - until, basic, dark, switchAt: s.battery ? 100 * basic * power / s.battery : 0, lost: s.customers * (loss * basic + (1 - cover) * dark) };
 }
 
+/** Road km between every pair of sites. The depot is the last row and column. */
+function distances(st: Settings, sites: Site[]): number[][] {
+  const pts: Point[] = [...sites.map((s): Point => [s.lat, s.lon]), [st.depotLat, st.depotLon]], out = pts.map(() => pts.map(() => 0));
+  for (let a = 0; a < pts.length; a++) for (let b = 0; b < a; b++) out[a][b] = out[b][a] = km(st, pts[a], pts[b]);
+  return out;
+}
+
+const WORK = 400000; // most route checks in one search; a count, not a time limit, so both engines stop at the same point
+interface Option { gain: number; i: number; k: number }
+interface Fact { have: number; stretch: boolean; perBasic: number; perDark: number; alone: number }
+
 class Dispatch {
-  hours: number; need: number[]; alone = new Map<number, number>(); pts = new Map<number, Point>(); memo = new Map<number, number>();
-  constructor(private st: Settings, private sites: Site[], private reduce = true) {
-    this.hours = st.cut + st.margin;
+  hours: number; need: number[]; pool: number[]; must: Set<number>; alone = new Map<number, number>(); facts: Fact[] = [];
+  lists = new Map<string, { sorted: Option[]; by: Map<number, Option> }>(); settled = new Map<string, [number[][], number]>(); work = 0; pgs: number;
+  constructor(private st: Settings, private sites: Site[], private reduce = true, private dist = distances(st, sites)) {
+    this.hours = st.cut + st.margin; this.pgs = st.pgs;
     this.need = sites.map((_, i) => i).filter(i => sites[i].down && !sites[i].fixed);
-    this.pts.set(-1, [st.depotLat, st.depotLon]);
-    for (const i of this.need) { this.alone.set(i, siteResult(st, sites[i], this.hours, null, reduce).lost); this.pts.set(i, [sites[i].lat, sites[i].lon]); }
+    this.pool = this.need.filter(i => sites[i].lock !== 'skip'); this.must = new Set(this.pool.filter(i => sites[i].lock === 'send'));
+    const power = st.basicPower / 100, loss = st.basicLoss / 100;
+    for (const i of this.need) {
+      const s = sites[i], open = 1 - s.cover / 100, alone = siteResult(st, s, this.hours, null, reduce).lost; this.alone.set(i, alone);
+      this.facts[i] = { have: s.battery * s.charge / 100, stretch: reduce && s.basicOk && open * (1 - power) > loss, perBasic: s.customers * loss, perDark: s.customers * open, alone };
+    }
   }
-  dist(a: number, b: number): number {
-    const k = (a + 1) * 1000 + b + 1; let d = this.memo.get(k);
-    if (d === undefined) this.memo.set(k, d = km(this.st, this.pts.get(a)!, this.pts.get(b)!));
-    return d;
+  /** Score of one vehicle's route, relative to sending nobody. Same rules as siteResult, but only the total. */
+  cost(stops: number[]): number {
+    if (!stops.length) return 0;
+    const st = this.st, hours = this.hours, power = st.basicPower / 100, depot = this.sites.length; let t = 0, road = 0, run = 0, score = 0, at = depot;
+    for (const i of stops) {
+      const d = this.dist[at][i], f = this.facts[i]; road += d; t += d / st.speed + st.setup; let until = hours;
+      if (t < hours) { run += hours - t; until = t; }
+      score -= f.alone;
+      if (until > f.have) {
+        let dark = until - f.have;
+        if (f.stretch) { const basic = Math.min(dark / (1 - power), f.have / power); dark = Math.max(0, until - (f.have - basic * power) - basic); score += f.perBasic * basic; }
+        score += f.perDark * dark;
+      }
+      at = i;
+    }
+    road += this.dist[at][depot];
+    return score + (road * st.perKm + st.crew + run * st.litres * st.fuel) / st.limit;
   }
   route(stops: number[]) {
-    if (!stops.length) return { score: 0, road: 0, taka: 0, at: [] as number[] };
-    const st = this.st, at: number[] = []; let t = 0, road = 0, from = -1, fuel = 0, score = 0;
-    for (const i of stops) {
-      const d = this.dist(from, i); road += d; t += d / st.speed + st.setup; at.push(t);
-      fuel += Math.max(0, this.hours - t) * st.litres;
-      score += siteResult(st, this.sites[i], this.hours, t, this.reduce).lost - this.alone.get(i)!; from = i;
+    const st = this.st, depot = this.sites.length, at: number[] = []; if (!stops.length) return { road: 0, taka: 0, at };
+    let t = 0, road = 0, from = depot, fuel = 0;
+    for (const i of stops) { const d = this.dist[from][i]; road += d; t += d / st.speed + st.setup; at.push(t); fuel += Math.max(0, this.hours - t) * st.litres; from = i; }
+    road += this.dist[from][depot];
+    return { road, taka: road * st.perKm + st.crew + fuel * st.fuel, at };
+  }
+  /** Every site that could join route r, best first, and the same by site. Worked out once per route. */
+  options(r: number[]) {
+    const key = r.join(); let known = this.lists.get(key); if (known) return known;
+    const old = this.cost(r), by = new Map<number, Option>();
+    for (const i of this.pool) {
+      if (r.includes(i)) continue; let best: Option | null = null;
+      for (let k = 0; k <= r.length; k++) { const gain = this.cost([...r.slice(0, k), i, ...r.slice(k)]) - old; if (!best || gain < best.gain - EPS) best = { gain, i, k }; }
+      by.set(i, best!);
     }
-    road += this.dist(from, -1);
-    const taka = road * st.perKm + st.crew + fuel * st.fuel;
-    return { score: score + taka / st.limit, road, taka, at };
+    this.work += by.size * (r.length + 1);
+    this.lists.set(key, known = { sorted: [...by.values()].sort((a, b) => a.gain - b.gain || a.i - b.i), by }); return known;
   }
-  bestInsert(routes: number[][], i: number, byRoad = false) {
-    let best: { gain: number; v: number; k: number } | null = null;
-    routes.forEach((r, v) => {
-      if (r.length >= this.st.perVehicle) return;
-      const old = this.route(r);
-      for (let k = 0; k <= r.length; k++) {
-        const now = this.route([...r.slice(0, k), i, ...r.slice(k)]), gain = byRoad ? now.road - old.road : now.score - old.score;
-        if (!best || gain < best.gain - EPS) best = { gain, v, k };
+  fill(routes: number[][], skip = -1) {
+    const used = new Set(routes.flat()), must = [...this.must], room = this.st.perVehicle;
+    while (used.size < this.pgs) {
+      const forced = must.some(i => !used.has(i)); let best: Option & { v: number } | null = null; this.work += routes.length;
+      for (let v = 0; v < routes.length; v++) {
+        if (routes[v].length >= room) continue;
+        for (const o of this.options(routes[v]).sorted) {
+          if (best && o.gain > best.gain + EPS) break;
+          if (used.has(o.i) || o.i === skip || forced && !this.must.has(o.i)) continue;
+          if (!best || o.gain < best.gain - EPS || o.i < best.i) best = { ...o, v }; // equal gains: the first site in the list
+        }
       }
-    });
-    return best as { gain: number; v: number; k: number } | null;
-  }
-  fill(routes: number[][], pool: number[], must: Set<number>) {
-    while (sum(routes.map(r => r.length)) < this.st.pgs) {
-      const left = pool.filter(i => !routes.some(r => r.includes(i))), forced = left.filter(i => must.has(i));
-      let best: { gain: number; v: number; k: number; i: number } | null = null;
-      for (const i of forced.length ? forced : left) { const b = this.bestInsert(routes, i); if (b && (!best || b.gain < best.gain - EPS)) best = { ...b, i }; }
-      if (!best || (!forced.length && best.gain > -EPS)) break;
-      routes[best.v].splice(best.k, 0, best.i);
+      if (!best || (!forced && best.gain > -EPS)) break;
+      routes[best.v].splice(best.k, 0, best.i); used.add(best.i);
     }
     return routes;
   }
-  score(routes: number[][]) { return sum(routes.map(r => this.route(r).score)); }
-  optimise(): Plan {
-    const pool = this.need.filter(i => this.sites[i].lock !== 'skip'), must = new Set(pool.filter(i => this.sites[i].lock === 'send'));
-    let [routes, best] = this.polish(Array.from({ length: this.st.vehicles }, () => [] as number[]), pool, must);
+  score(routes: number[][]) { return sum(routes.map(r => this.cost(r))); }
+  optimise(pgs = this.st.pgs): Plan {
+    this.pgs = pgs; this.settled.clear(); this.work = 0;
+    let [routes, best] = this.polish(Array.from({ length: this.st.vehicles }, () => [] as number[]));
     for (let n = 0; n < 6; n++) {
       const stops = routes.flat(); let found: number[][] | null = null;
-      for (const i of pool.filter(i => !stops.includes(i)).slice(0, 40)) {
-        const bases = stops.length < this.st.pgs ? [routes] : stops.filter(j => !must.has(j)).map(j => routes.map(r => r.filter(k => k !== j)));
+      for (const i of this.pool.filter(i => !stops.includes(i)).slice(0, 40)) {
+        const bases = stops.length < pgs ? [routes] : stops.filter(j => !this.must.has(j)).map(j => routes.map(r => r.filter(k => k !== j)));
         for (const base of bases) {
-          const b = this.bestInsert(base, i); if (!b) continue;
+          let b: Option & { v: number } | null = null;
+          for (let v = 0; v < base.length; v++) { if (base[v].length >= this.st.perVehicle) continue; const o = this.options(base[v]).by.get(i)!; if (!b || o.gain < b.gain - EPS) b = { ...o, v }; }
+          if (!b || this.work > WORK) continue;
           const t = base.map(r => [...r]); t[b.v].splice(b.k, 0, i);
-          const [q, v] = this.polish(t, pool, must); if (v < best - 1e-7) { best = v; found = q; }
+          const [q, v] = this.polish(t); if (v < best - 1e-7) { best = v; found = q; }
         }
       }
       if (!found) break; routes = found;
     }
     return this.report(routes);
   }
-  polish(start: number[][], pool: number[], must: Set<number>): [number[][], number] {
-    let routes = this.fill(start.map(r => [...r]), pool, must), best = this.score(routes);
+  polish(start: number[][]): [number[][], number] {
+    let routes = this.fill(start.map(r => [...r])), best = this.score(routes); const seen: string[] = [];
     for (let n = 0; n < 20; n++) {
+      const key = routes.map(r => r.join()).sort().join('|'), known = this.settled.get(key);
+      if (known) { [routes, best] = known; break; } // this plan was improved before, so the end result is known
+      seen.push(key);
       const stops = routes.flat(); let found: number[][] | null = null;
       const outs = [...stops.map(a => [a]), ...stops.flatMap((a, x) => stops.slice(x + 1).map(b => [a, b]))];
       for (const out of outs) {
-        const base = () => routes.map(r => r.filter(i => !out.includes(i)));
-        const tries = [this.fill(base(), pool, must)];
-        if (out.length === 1 && !must.has(out[0])) tries.push(this.fill(base(), pool.filter(i => i !== out[0]), must));
+        if (this.work > WORK) break;
+        const base = () => routes.map(r => r.filter(i => !out.includes(i))), tries = [this.fill(base())];
+        if (out.length === 1 && !this.must.has(out[0])) tries.push(this.fill(base(), out[0]));
         for (const t of tries) {
-          const kept = t.flat(); if (stops.some(i => must.has(i) && !kept.includes(i))) continue;
+          if (this.must.size) { const kept = t.flat(); if (stops.some(i => this.must.has(i) && !kept.includes(i))) continue; }
           const v = this.score(t); if (v < best - 1e-7) { best = v; found = t; }
         }
       }
       if (!found) break; routes = found;
     }
+    for (const key of seen) this.settled.set(key, [routes, best]);
     return [routes, best];
   }
   habit(order: (s: Site) => number): Plan {
     const routes = Array.from({ length: this.st.vehicles }, () => [] as number[]), room = Math.min(this.st.pgs, this.st.vehicles * this.st.perVehicle);
-    for (const i of [...this.need].sort((a, b) => order(this.sites[a]) - order(this.sites[b])).slice(0, room)) { const b = this.bestInsert(routes, i, true)!; routes[b.v].splice(b.k, 0, i); }
+    for (const i of [...this.need].sort((a, b) => order(this.sites[a]) - order(this.sites[b])).slice(0, room)) {
+      let best: { extra: number; v: number; k: number } | null = null;
+      for (let v = 0; v < routes.length; v++) { const r = routes[v]; if (r.length >= this.st.perVehicle) continue;
+        for (let k = 0; k <= r.length; k++) { const extra = this.route([...r.slice(0, k), i, ...r.slice(k)]).road - this.route(r).road; if (!best || extra < best.extra - EPS) best = { extra, v, k }; } }
+      routes[best!.v].splice(best!.k, 0, i);
+    }
     return this.report(routes);
   }
   report(routes: number[][]): Plan {
@@ -186,12 +229,12 @@ const RULES: Rule4[] = ['habit', 'busiest', 'shortest', 'planner'], CUTS = 28, R
 function fortnight(st: Settings, sites: Site[]): Test {
   let seed = 20261; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const cuts = Array.from({ length: CUTS }, () => { const x = st.cut * (.25 + .75 * (rnd() + rnd())); return { x, hit: sites.map(() => rnd() < .65) }; });
-  const rules = {} as Test['rules'];
+  const rules = {} as Test['rules'], dist = distances(st, sites);
   for (const rule of RULES) {
     let charge = sites.map(s => s.charge), last = 12, taka = 0, pgs = 0; const lost: number[] = [];
     for (const { x, hit } of cuts) {
       const rest = Math.max(0, 12 - last); charge = charge.map(c => Math.min(100, c + 100 * rest / RECHARGE));
-      const now = sites.map((s, i) => ({ ...s, charge: charge[i], down: hit[i], lock: 'auto' as const })), d = new Dispatch(st, now, rule !== 'habit');
+      const now = sites.map((s, i) => ({ ...s, charge: charge[i], down: hit[i], lock: 'auto' as const })), d = new Dispatch(st, now, rule !== 'habit', dist);
       const p = rule === 'planner' ? d.optimise() : d.habit(rule === 'shortest' ? shortest : busiest); let total = 0;
       for (const r of p.sites) { const [gone, used] = carryOut(st, now[r.site], r, x); total += gone; if (now[r.site].battery) charge[r.site] = Math.max(0, charge[r.site] - 100 * used / now[r.site].battery); }
       for (const r of p.routes) taka += r.km * st.perKm + st.crew + sum(r.stops.map(q => Math.max(0, x - q.at))) * st.litres * st.fuel;
@@ -202,13 +245,16 @@ function fortnight(st: Settings, sites: Site[]): Test {
   return { hours: cuts.map(c => c.x), rules };
 }
 
-export function run(q: Request): Main | WhatIf | Test {
+export function run(q: Request): Main | WhatIf | Test | Plan {
   const { st, sites, log } = clean(q);
-  if (q.only === 'whatif') return { plan: new Dispatch(st, sites).optimise(),
-    curve: Array.from({ length: 9 }, (_, n) => { const p = new Dispatch({ ...st, pgs: n }, sites).optimise(); return { pgs: n, used: p.pgs, lost: p.lost, taka: p.taka }; }) };
+  if (q.only === 'whatif') {
+    const d = new Dispatch(st, sites), plan = d.optimise();
+    return { plan, curve: Array.from({ length: 9 }, (_, n) => { const p = n === st.pgs ? plan : d.optimise(n); return { pgs: n, used: p.pgs, lost: p.lost, taka: p.taka }; }) };
+  }
+  if (q.only === 'yours') return new Dispatch(st, sites).optimise();
   if (q.only === 'test') return fortnight(st, sites);
-  const free = sites.map(s => ({ ...s, lock: 'auto' as const }));
-  const plans: Main['plans'] = { nothing: new Dispatch({ ...st, pgs: 0 }, free, false).report([]), busiest: new Dispatch(st, free, false).habit(busiest), tool: new Dispatch(st, free).optimise() };
-  if (sites.some(s => s.lock !== 'auto')) plans.yours = new Dispatch(st, sites).optimise();
+  const free = sites.map(s => ({ ...s, lock: 'auto' as const })), dist = distances(st, sites), simple = new Dispatch(st, free, false, dist);
+  const plans: Main['plans'] = { nothing: simple.report([]), busiest: simple.habit(busiest), tool: new Dispatch(st, free, true, dist).optimise() };
+  if (sites.some(s => s.lock !== 'auto')) plans.yours = new Dispatch(st, sites, true, dist).optimise();
   return { hours: st.cut + st.margin, plans, fixes: fixes(st, sites), review: review(st, log) };
 }
