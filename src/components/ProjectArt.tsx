@@ -179,6 +179,31 @@ export function ProjectArt({ kind }: { kind: Project["art"] }) {
       );
       break;
     }
+    case "routes": {
+      // a depot, one vehicle route to the sites that need a generator, and the sites that can wait
+      const sites = [[40, 36], [92, 120], [128, 44], [262, 34], [300, 128], [356, 112], [236, 138], [30, 92]];
+      const stops = [[176, 118], [334, 62], [276, 82]];
+      body = (
+        <g>
+          <polyline points={["200,76", ...stops.map((p) => p.join()), "200,76"].join(" ")} fill="none" stroke={C} />
+          {sites.map(([x, y], i) => (
+            <g key={i}>
+              <circle cx={x} cy={y} r={5} fill={BG} stroke={S} />
+              <rect x={x - 9} y={y + 11} width={18} height={4} fill="none" stroke={W} />
+              <rect x={x - 9} y={y + 11} width={5 + r() * 13} height={4} fill={W} />
+            </g>
+          ))}
+          {stops.map(([x, y]) => (
+            <g key={x}>
+              <circle cx={x} cy={y} r={7} fill={C} />
+              <circle cx={x} cy={y} r={13} fill="none" stroke={C} strokeOpacity={0.4} />
+            </g>
+          ))}
+          <rect x={192} y={68} width={16} height={16} fill={BG} stroke={C} strokeWidth={1.5} />
+        </g>
+      );
+      break;
+    }
     default:
       body = <g />;
   }

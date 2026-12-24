@@ -119,7 +119,7 @@ export function Bento() {
             Network data, <em className="text-fg/60">made legible.</em>
           </>
         }
-        aside="Three builds from Grameenphone and Searchlite, three personal projects in ML and LLMs, and two theses in wireless and RF."
+        aside="Three builds from Grameenphone and Searchlite, four personal projects in network operations, ML and LLMs, and two theses in wireless and RF."
       />
       <motion.div
         variants={grid}

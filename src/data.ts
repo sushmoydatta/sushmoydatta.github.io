@@ -60,7 +60,7 @@ export type Project = {
   link?: string;
   demo?: string; // live demo on dummy data; takes the card click over `link`
   span: string; // Tailwind grid classes for the 12-col bento
-  art: "chain" | "spectrum" | "ledger" | "rag" | "vectors" | "triage" | "irs" | "antenna" | "pipeline";
+  art: "chain" | "spectrum" | "ledger" | "rag" | "vectors" | "triage" | "irs" | "antenna" | "pipeline" | "routes";
   note?: string;
 };
 
@@ -107,6 +107,19 @@ export const projects: Project[] = [
     note: "Searchlite · in progress",
   },
   {
+    id: "powercut",
+    kind: "Personal",
+    title: "Summer Power Cut Planner",
+    summary:
+      "Plans how mobile sites get through power cuts: which ones get a portable generator, which wait on battery and which drop to basic service. It also compares long-term site fixes and checks past trips and fuel. A working prototype on invented data.",
+    stack: ["Python", "Node.js", "TypeScript", "Optimisation", "Cost analysis"],
+    link: "https://github.com/sushmoydatta/sushmoydatta.github.io/tree/main/projects/power-cut-planner",
+    demo: "https://sushmoydatta.github.io/power-cut-planner/",
+    span: "lg:col-span-7",
+    art: "routes",
+    note: "Demo data",
+  },
+  {
     id: "cover",
     kind: "Personal",
     title: "Job Apply Helper",
@@ -115,7 +128,7 @@ export const projects: Project[] = [
     stack: ["JavaScript", "Cloudflare Workers", "Groq · Llama 3.3 70B", "ATS scoring", "Python CLI"],
     link: "https://github.com/sushmoydatta/Cover-Letter-Generator",
     demo: "https://sushmoydatta.github.io/Cover-Letter-Generator/",
-    span: "lg:col-span-4",
+    span: "lg:col-span-5",
     art: "rag",
   },
   {
@@ -126,7 +139,7 @@ export const projects: Project[] = [
       "Content-based movie recommender. It combines genres, keywords, tagline, cast and director, ranks films by TF-IDF cosine similarity, and fuzzy-matches misspelled titles.",
     stack: ["Python", "scikit-learn", "TF-IDF", "CLI"],
     link: "https://github.com/sushmoydatta/Recommend-It",
-    span: "lg:col-span-4",
+    span: "lg:col-span-5",
     art: "vectors",
   },
   {
@@ -137,7 +150,7 @@ export const projects: Project[] = [
       "Prototype campus support chatbot. A crisis check routes flagged messages to a safety response; other questions are answered from campus wellbeing documents through embedding search and an LLM.",
     stack: ["FastAPI", "sentence-transformers", "Groq", "JS"],
     link: "https://github.com/sushmoydatta/IIT-ISM-Student-Wellbeing-Assistant",
-    span: "lg:col-span-4",
+    span: "lg:col-span-7",
     art: "triage",
   },
   {
