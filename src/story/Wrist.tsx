@@ -1,4 +1,4 @@
-/* A forearm wearing a small patch antenna. The antenna's centre is 0,0. */
+/* A forearm wearing a small patch antenna as a watch. The antenna's centre is 0,0. */
 export function Wrist() {
   return (
     <g transform="rotate(24)">
@@ -18,18 +18,21 @@ export function Wrist() {
       <path d="M340-98C200-98 60-90-90-88C-160-88-220-104-300-92C-352-84-366-50-366-8C-366 50-346 92-290 98C-220 104-160 90-90 88C60 90 200 98 340 98Z" fill="#a9674a" />
       <path d="M340 98C200 98 60 90-90 88C-160 90-220 104-290 98C-318 95-338 82-350 62C-250 72-120 52-20 54C120 56 230 62 340 62Z" fill="#8a4f35" />
       {/* sleeve */}
-      <path d="M326-132L1100-160V160L326 132Q312 0 326-132Z" fill="#1f6b73" />
-      <path d="M326 132L1100 160V70L320 62Q320 100 326 132Z" fill="#185660" />
-      <rect x="304" y="-138" width="46" height="276" rx="16" fill="#2a828a" />
+      <path d="M326-132L1100-160V160L326 132Q312 0 326-132Z" fill="#f3c6c6" />
+      <path d="M326 132L1100 160V70L320 62Q320 100 326 132Z" fill="#e4a9ae" />
+      <rect x="304" y="-138" width="46" height="276" rx="16" fill="#fbe0de" />
 
-      {/* strap and antenna */}
-      <path d="M-64-103H64L70 0L64 103H-64L-70 0Z" fill="#2b1a3d" />
-      <path d="M-64 103H64L67 60H-67Z" fill="#1d1029" />
-      <rect x="-76" y="-66" width="152" height="132" rx="8" fill="#17493b" />
-      <rect x="-76" y="-70" width="152" height="130" rx="8" fill="#2f7a5c" />
-      <path d="M-5 6V60H5V6Z" fill="#f0a868" />
-      <path d="M-50-52H50V30H14V8H5V30H-5V8H-14V30H-50Z" fill="#f0a868" />
-      <path d="M-50-52H50V-44H-50Z" fill="#ffd0a0" />
+      {/* a watch: strap, metal case, crown, and the patch antenna as its face */}
+      <path d="M-52-103H52L60 0L52 103H-52L-60 0Z" fill="#2b1a3d" />
+      <path d="M-52 103H52L55 60H-55Z" fill="#1d1029" />
+      <rect x="62" y="-14" width="14" height="28" rx="5" fill="#8d8aa0" />
+      <rect x="-68" y="-66" width="136" height="136" rx="30" fill="#6f6b84" />
+      <rect x="-68" y="-72" width="136" height="136" rx="30" fill="#c9c6d8" />
+      <rect x="-57" y="-61" width="114" height="114" rx="20" fill="#17493b" />
+      <path d="M-4 8V46H4V8Z" fill="#f0a868" />
+      <path d="M-36-40H36V24H11V8H4V24H-4V8H-11V24H-36Z" fill="#f0a868" />
+      <path d="M-36-40H36V-33H-36Z" fill="#ffd0a0" />
+      <path d="M-48-46Q-20-62 22-60" fill="none" stroke="#fff" strokeOpacity="0.35" strokeWidth="5" strokeLinecap="round" />
 
       {/* pulse along the arm */}
       <path className="pulse" pathLength="100" d="M292 0H262L250-10L240 0H222L210-46L194 40L182 0H166L154-14L142 0H84" fill="none" stroke="#ffe7c4" strokeWidth="6" strokeLinejoin="round" strokeLinecap="round" />

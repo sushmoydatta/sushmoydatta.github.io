@@ -38,9 +38,9 @@ export const story: Chapter[] = [
     where: "Dhanbad, 2024 to 2025",
     title: "Then a wall of a thousand",
     text: [
-      "A reflecting surface can bend a radio signal towards a phone. For my M.Tech. thesis, an algorithm learned which 30 of its 1,000 elements to switch on while the channel kept changing.",
+      "When a building blocks the signal, a reflecting surface can send it around. For my M.Tech. thesis, an algorithm learned which 30 of its 1,000 elements to switch on while the channel kept changing.",
     ],
-    note: "An illustration of the idea, not the thesis simulation.",
+    note: "An imagined scene. The thesis was a simulation.",
   },
   {
     id: "between",

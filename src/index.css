@@ -199,6 +199,32 @@ body {
   display: none;
 }
 
+.past {
+  transition: opacity 0.6s;
+}
+[data-active="elements"] .past {
+  opacity: 0 !important; /* over the camera's own fade */
+}
+.labels {
+  opacity: 0;
+  transition: opacity 0.7s;
+}
+[data-active="elements"] .labels {
+  opacity: 1;
+}
+[data-active="antenna"] .waves {
+  transform: scale(2.4);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .beam path {
+    stroke-dasharray: 14 10;
+    animation: flow 0.9s linear infinite;
+  }
+}
+@keyframes flow {
+  to { stroke-dashoffset: -24; }
+}
+
 /* One heartbeat, then the signal that carries it. */
 @media (prefers-reduced-motion: no-preference) {
   .waves path {
@@ -305,6 +331,9 @@ body {
   }
 }
 @media (max-width: 899px) and (orientation: portrait) {
+  .labels {
+    font-size: 30px;
+  }
   .chapters {
     display: none;
   }

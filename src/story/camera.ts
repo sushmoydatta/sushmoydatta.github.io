@@ -5,7 +5,8 @@
 export type Placement = { x: number; y: number; s: number };
 
 const CAMPUS_IN_WORLD: Placement = { x: -80, y: 12, s: 0.05 };
-export const WRIST_IN_CAMPUS: Placement = { x: 215, y: 90, s: 0.09 };
+export const GATE_X = -1700; // the IIUC gate stands this far left of the Dhanbad building
+export const WRIST_IN_CAMPUS: Placement = { x: GATE_X + 215, y: 110, s: 0.09 };
 
 const inside = (outer: Placement, p: Placement): Placement => ({ x: outer.x + p.x * outer.s, y: outer.y + p.y * outer.s, s: outer.s * p.s });
 
@@ -25,8 +26,8 @@ const cream = "#fbf0dc";
 /* One stop per chapter, by chapter id. Positions and zoom are in the scene's own units; `narrow` overrides them on phones. */
 export const STOPS: Record<string, Stop> = {
   top: { scene: "wrist", x: -70, y: -10, zoom: 0.8, narrow: { x: 0, zoom: 0.92 }, explode: 0, look: { sky: "#f4b942", land: "#d47a7a", ink: plum, sun: 0, stars: 0 } },
-  antenna: { scene: "wrist", x: -185, y: -35, zoom: 1.25, narrow: { x: 0, y: 0, zoom: 2.1 }, explode: 0, look: { sky: "#f0a043", land: "#d47a7a", ink: plum, sun: 0, stars: 0 } },
-  elements: { scene: "campus", x: 0, y: -20, zoom: 1.02, narrow: { y: -22, zoom: 0.86 }, explode: 0, look: { sky: "#ee9b8f", land: "#d47a7a", ink: plum, sun: 0, stars: 0 } },
+  antenna: { scene: "campus", x: GATE_X - 30, y: 40, zoom: 1.15, narrow: { x: GATE_X + 200, y: 80, zoom: 1.45 }, explode: 0, look: { sky: "#f0a043", land: "#d47a7a", ink: plum, sun: 0, stars: 0 } },
+  elements: { scene: "campus", x: -155, y: -55, zoom: 0.9, narrow: { x: -90, y: -50, zoom: 0.73 }, explode: 0, look: { sky: "#ee9b8f", land: "#d47a7a", ink: plum, sun: 0, stars: 0 } },
   between: { scene: "network", x: -130, y: -10, zoom: 1.7, narrow: { zoom: 1.9 }, explode: 0, look: { sky: "#1c1942", land: "#393672", ink: cream, sun: 0, stars: 1 } },
   next: { scene: "network", x: 0, y: -20, zoom: 1, narrow: { zoom: 0.94 }, explode: 1, look: { sky: "#2b2b66", land: "#5a5fa5", ink: cream, sun: 0, stars: 0.6 } },
   healing: { scene: "network", x: -14, y: -10, zoom: 0.98, narrow: { zoom: 0.98 }, explode: 0, look: { sky: "#f4ae92", land: "#5f9484", ink: plum, sun: 0.45, stars: 0 } },

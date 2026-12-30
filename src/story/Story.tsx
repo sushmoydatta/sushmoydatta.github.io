@@ -10,13 +10,37 @@ const STARS = Array.from({ length: 70 }, (_, i) => ({ x: (i * 61.803) % 100, y: 
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const calmQuery = "(prefers-reduced-motion: reduce)";
 
+/* The person takes a moment to walk to where the slider points. */
+function useWalk(goal: number) {
+  const [x, setX] = useState(goal);
+  useEffect(() => {
+    if (window.matchMedia(calmQuery).matches) return setX(goal);
+    let raf = 0;
+    let last = performance.now();
+    const step = (now: number) => {
+      const max = Math.min(0.05, (now - last) / 1000) * 320;
+      last = now;
+      setX((v) => (Math.abs(goal - v) <= max ? goal : v + Math.sign(goal - v) * max));
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    const stop = setTimeout(() => cancelAnimationFrame(raf), 2600);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(stop);
+    };
+  }, [goal]);
+  return x;
+}
+
 /* One fixed picture behind, one tall column of captions in front. Scrolling moves the camera through the picture. */
 export function Story() {
   const root = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const scenes = useRef<Partial<Record<SceneId, SVGGElement | null>>>({});
   const [active, setActive] = useState("top");
-  const [phone, setPhone] = useState(-190);
+  const [phone, setPhone] = useState(230);
+  const walked = useWalk(phone);
   const [health, setHealth] = useState<Health>({ off: null, healed: false });
 
   useEffect(() => {
@@ -25,24 +49,31 @@ export function Story() {
     const calm = window.matchMedia(calmQuery);
     const stacked = window.matchMedia("(max-width: 899px) and (orientation: portrait)");
     let raf = 0;
+    let smooth = scrollY;
+    let last = 0;
 
-    const draw = () => {
+    const draw = (now = performance.now()) => {
       raf = 0;
+      const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+      last = now;
+      smooth = calm.matches || Math.abs(scrollY - smooth) < 0.5 ? scrollY : smooth + (scrollY - smooth) * (1 - Math.exp(-7 * dt));
+      const lag = scrollY - smooth; // how far the camera still trails the page
+      if (lag) queue();
       const w = st.clientWidth;
       const h = st.clientHeight;
       const narrow = stacked.matches;
 
       // Which chapter is pinned, how far through it we are (t), and how far towards the next one (u).
       let i = 0;
-      parts.forEach((p, n) => p.getBoundingClientRect().top <= h && n > 0 && (i = n));
-      const top = parts[i].getBoundingClientRect().top;
+      parts.forEach((p, n) => p.getBoundingClientRect().top + lag <= h && n > 0 && (i = n));
+      const top = parts[i].getBoundingClientRect().top + lag;
       let u = 0;
       if (i > 0 && top > 0) {
         i -= 1;
         u = clamp(1 - top / h);
       }
       const box = parts[i].getBoundingClientRect();
-      const t = u > 0 ? 1 : clamp(-box.top / Math.max(1, box.height - h));
+      const t = u > 0 ? 1 : clamp(-(box.top + lag) / Math.max(1, box.height - h));
       if (calm.matches) {
         i = Math.min(parts.length - 1, i + Math.round(u));
         u = 0;
@@ -56,7 +87,9 @@ export function Story() {
       const unit = narrow ? Math.min(w / 760, (free - 56) / 640) : Math.min(h / 860, w / 1420);
       const cx = narrow ? w / 2 : w * 0.655;
       const cy = narrow ? 56 + (free - 56) * 0.5 : h * 0.51;
-      const v: View = next && u > 0 ? between(a, viewAt(next, narrow), u) : a;
+      const moved: View = next && u > 0 ? between(a, viewAt(next, narrow), u) : a;
+      // The camera never quite stops: it creeps closer while a chapter is being read.
+      const v: View = { ...moved, z: moved.z * (calm.matches ? 1 : 1 + 0.06 * t * (1 - u)) };
 
       for (const key of Object.keys(PLACE) as SceneId[]) {
         const p = PLACE[key];
@@ -118,7 +151,7 @@ export function Story() {
     ),
     elements: (
       <label className="mt-6 block max-w-xs font-semibold">
-        Move the phone
+        Walk with the phone
         <input type="range" min={PHONE.min} max={PHONE.max} value={phone} onChange={(e) => setPhone(+e.target.value)} className="slider mt-2 block w-full" />
         <span className="block font-normal">30 of 1,000 elements on</span>
       </label>
@@ -158,9 +191,9 @@ export function Story() {
               <Network health={health} onTap={tap} />
             </g>
             <g ref={(e) => void (scenes.current.campus = e)}>
-              <Campus phone={phone} onPhone={setPhone} />
+              <Campus phone={walked} onPhone={setPhone} />
             </g>
-            <g ref={(e) => void (scenes.current.wrist = e)}>
+            <g ref={(e) => void (scenes.current.wrist = e)} className="past">
               <WristWaves />
               <Wrist />
             </g>
