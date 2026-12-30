@@ -204,11 +204,11 @@ export const experience: Role[] = [
 
 export const skills: { group: string; items: string[] }[] = [
   { group: "Telecom", items: ["5G NR", "LTE", "RAN", "Transmission", "Core Network", "Microwave", "Alarm Correlation", "Fault Management"] },
-  { group: "Programming & data", items: ["Python", "SQL", "C", "MATLAB", "Pandas", "scikit-learn", "ETL", "FastAPI", "Flask", "React"] },
-  { group: "AI / LLM", items: ["Machine Learning", "NLP", "RAG", "LangChain", "ChromaDB", "sentence-transformers"] },
+  { group: "Programming & data", items: ["Python", "SQL", "C", "MATLAB", "Pandas", "scikit-learn", "ETL Pipelines", "Continuous Data Ingestion", "Data Validation", "FastAPI", "Flask", "React"] },
+  { group: "AI / LLM", items: ["Machine Learning", "Online Learning", "NLP", "RAG", "LangChain", "ChromaDB", "sentence-transformers"] },
   { group: "VLSI", items: ["Verilog", "SystemVerilog", "Cadence Virtuoso", "Xilinx Vivado", "FPGA"] },
-  { group: "Analytics", items: ["KPI Reporting", "Cost Analytics", "Dashboarding", "Statistical Analysis", "Root Cause Analysis"] },
-  { group: "Networking & tools", items: ["TCP/IP", "VLAN", "GPON", "DWDM", "MikroTik", "Zabbix", "MySQL", "Git", "Linux", "CST Microwave Studio"] },
+  { group: "Analytics", items: ["KPI Reporting", "Cost Analytics", "Dashboarding", "Statistical Analysis", "Anomaly Detection", "Root Cause Analysis"] },
+  { group: "Networking & tools", items: ["TCP/IP", "VLAN", "GPON", "DWDM", "MikroTik", "Zabbix", "MRTG", "MySQL", "Docker", "Git", "Linux", "CST Microwave Studio"] },
 ];
 
 export const education = [
