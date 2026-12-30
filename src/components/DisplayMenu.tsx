@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { LAYOUTS, THEMES, useSettings, type Layout, type Theme } from "../settings";
 
-/* Nav control: pick colour theme (Night / Day / Blueprint) and layout (Showcase / Simple). */
-export function DisplayMenu() {
+/* Nav control: pick colour theme and layout. On phones it also holds the page links. */
+export function DisplayMenu({ links }: { links: readonly (readonly [string, string])[] }) {
   const { theme, setTheme, layout, setLayout } = useSettings();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -27,26 +27,36 @@ export function DisplayMenu() {
     <div ref={ref} className="relative">
       <button
         type="button"
-        aria-label="Display settings: theme and layout"
+        aria-label="Menu and display settings"
         aria-expanded={open}
         aria-controls="display-panel"
         onClick={() => setOpen((o) => !o)}
-        className="grid size-9 cursor-pointer place-items-center border border-fg/20 text-ink transition-colors hover:border-fg/60"
+        className="flex h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-line px-3 text-base text-ink transition-colors hover:border-ink/60"
       >
+        <span className="md:hidden">Menu</span>
         <ThemeIcon theme={theme} />
       </button>
 
       {open && (
         <div
           id="display-panel"
-          className="absolute right-0 top-[calc(100%+12px)] z-50 w-[min(18rem,calc(100vw-2.5rem))] border border-fg/15 bg-obsidian/95 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.35)] backdrop-blur-xl"
+          className="absolute right-0 top-[calc(100%+10px)] z-50 w-[min(20rem,calc(100vw-2.5rem))] rounded-lg border border-line bg-raised p-5"
         >
+          <ul className="mb-5 border-b border-line pb-4 md:hidden">
+            {links.map(([label, href]) => (
+              <li key={href}>
+                <a href={href} onClick={() => setOpen(false)} className="type-item block py-2">
+                  {label}
+                </a>
+              </li>
+            ))}
+          </ul>
           <Choice<Theme> label="Theme" options={THEMES} value={theme} onChange={setTheme} />
           <Choice<Layout> label="Layout" options={LAYOUTS} value={layout} onChange={setLayout} />
-          <p className="mt-3 text-[13px] leading-snug text-dim">
+          <p className="type-small mt-3 text-dim">
             {layout === "simple"
-              ? "Simple: smaller headings, one column, almost no motion."
-              : "Showcase: the full design with animation."}
+              ? "Smaller headings and no animation."
+              : "Full-size headings, and the map animates."}
           </p>
         </div>
       )}
@@ -67,7 +77,7 @@ function Choice<T extends string>({
 }) {
   return (
     <fieldset className="mt-4 first:mt-0">
-      <legend className="font-mono text-[12px] uppercase tracking-wider text-dim">{label}</legend>
+      <legend className="type-small text-dim">{label}</legend>
       <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
         {options.map((o) => {
           const on = o.id === value;
@@ -77,8 +87,8 @@ function Choice<T extends string>({
               type="button"
               aria-pressed={on}
               onClick={() => onChange(o.id)}
-              className={`cursor-pointer border px-2 py-2 font-mono text-[12px] uppercase tracking-wide transition-colors ${
-                on ? "border-cyan bg-cyan/10 text-cyan" : "border-fg/15 text-ink/80 hover:border-fg/40"
+              className={`type-small min-h-11 cursor-pointer rounded-md border px-2 transition-colors ${
+                on ? "border-accent bg-accent font-semibold text-on-accent" : "border-line text-ink hover:border-ink/60"
               }`}
             >
               {o.label}

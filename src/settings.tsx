@@ -1,5 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { useReducedMotion } from "framer-motion";
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
 /* Visitor display settings: colour theme and layout.
    Stored in localStorage and mirrored onto <html data-theme data-layout>,
@@ -19,12 +18,12 @@ export const LAYOUTS = [
 ] as const;
 export type Layout = (typeof LAYOUTS)[number]["id"];
 
-/* Colours for things drawn in JavaScript (orb canvas, project drawings),
-   which cannot read CSS variables. Keep in step with index.css. */
-export const ART: Record<Theme, { fg: string; line: string; accent: string; accentHex: string; bg: string }> = {
-  night: { fg: "255,255,255", line: "220,250,255", accent: "0,240,255", accentHex: "#00F0FF", bg: "#08080A" },
-  day: { fg: "15,23,42", line: "15,23,42", accent: "14,116,144", accentHex: "#0E7490", bg: "#EEF1F5" },
-  blueprint: { fg: "255,255,255", line: "255,255,255", accent: "255,138,138", accentHex: "#FF8A8A", bg: "#0C3A6B" },
+/* Colours for the hero map, which is drawn in WebGL and cannot read CSS variables.
+   base = no signal, high = strongest. Keep `base` in step with --color-page in index.css. */
+export const MAP_COLOURS: Record<Theme, { base: string; mid: string; high: string; fault: string }> = {
+  night: { base: "#0d2229", mid: "#236c74", high: "#ffd6a0", fault: "#ff7a62" },
+  day: { base: "#e3ebea", mid: "#8dbdbd", high: "#0b5360", fault: "#c9432b" },
+  blueprint: { base: "#0c3a6b", mid: "#3d7cbd", high: "#ffffff", fault: "#ff8a8a" },
 };
 
 const KEYS = { theme: "sd-theme", layout: "sd-layout" };
@@ -62,7 +61,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", ART[theme].bg);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", MAP_COLOURS[theme].base);
     save(KEYS.theme, theme);
   }, [theme]);
 
@@ -80,10 +79,17 @@ export function useSettings() {
   return s;
 }
 
+const REDUCE = "(prefers-reduced-motion: reduce)";
+const watchReduce = (fn: () => void) => {
+  const m = window.matchMedia(REDUCE);
+  m.addEventListener("change", fn);
+  return () => m.removeEventListener("change", fn);
+};
+
 /* True when motion should be kept to a minimum: the visitor's OS asks for
    reduced motion, or they picked the Simple layout. */
 export function useCalm() {
-  const os = useReducedMotion();
+  const os = useSyncExternalStore(watchReduce, () => window.matchMedia(REDUCE).matches);
   const { layout } = useSettings();
-  return Boolean(os) || layout === "simple";
+  return os || layout === "simple";
 }

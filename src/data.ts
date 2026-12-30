@@ -3,43 +3,14 @@
 
 export const profile = {
   name: "Sushmoy Datta",
-  first: "Sushmoy",
-  last: "Datta",
   title: "Telecom & network engineer",
   tagline:
     "I build tools that turn network data into decisions: root causes engineers trust, spectrum views planners use, and costs management can trace.",
   location: "Dhaka, Bangladesh",
-  coords: "23.81°N 90.41°E",
   email: "sushmoi007@gmail.com",
   linkedin: "https://www.linkedin.com/in/sushmoydatta",
   github: "https://github.com/sushmoydatta",
-  status: "Open to network analytics & telecom automation roles",
 };
-
-export const metaTags = [
-  "Network analytics",
-  "RCA · Automation",
-  "5G / RAN",
-  "M.Tech ECE · IIT (ISM)",
-];
-
-export const marquee = [
-  "Root cause analysis",
-  "Spectrum intelligence",
-  "Cost governance",
-  "5G NR",
-  "RAN · Transmission · Core",
-  "Online learning",
-  "Intelligent reflecting surfaces",
-  "Python · SQL · LLMs",
-];
-
-export const stats = [
-  { value: "17.7M+", label: "network records processed by the Root Cause Analyser" },
-  { value: "6.3M+", label: "alarms grouped into 119K+ incidents" },
-  { value: "16K+", label: "recurring root causes, validated by GP engineers" },
-  { value: "99.9%+", label: "uptime across 300+ devices in NOC operations" },
-];
 
 export const about = {
   lead:
@@ -59,8 +30,9 @@ export type Project = {
   figures?: { v: string; l: string }[];
   link?: string;
   demo?: string; // live demo on dummy data; takes the card click over `link`
-  span: string; // Tailwind grid classes for the 12-col bento
-  art: "chain" | "spectrum" | "ledger" | "rag" | "vectors" | "triage" | "irs" | "antenna" | "pipeline" | "routes";
+  shot?: "rca" | "spectrum" | "powercut"; // screenshot of the live demo, in src/assets/work
+  shotAlt?: string;
+  art?: "ledger" | "irs" | "antenna"; // line drawing, for work with no screenshot
   note?: string;
 };
 
@@ -71,7 +43,7 @@ export const projects: Project[] = [
     title: "Root Cause Analyser",
     summary:
       "Processes millions of network records and alarms, links them into mother–child alarm chains, groups them into incidents and surfaces recurring root causes. Senior Grameenphone engineers reviewed the chains and validated its root causes. Results are shown in a Flask dashboard.",
-    stack: ["Python", "Pandas", "SQL", "Flask", "Alarm correlation"],
+    stack: ["Python", "Pandas", "SQL", "Flask", "alarm correlation"],
     demo: "https://sushmoydatta.github.io/portfolio-demos/alarm-rca/",
     figures: [
       { v: "17.7M+", l: "records" },
@@ -79,9 +51,9 @@ export const projects: Project[] = [
       { v: "119K+", l: "incidents" },
       { v: "16K+", l: "root causes" },
     ],
-    span: "md:col-span-2 lg:col-span-7 lg:row-span-2",
-    art: "chain",
-    note: "Grameenphone · 2026",
+    shot: "rca",
+    shotAlt: "The demo tracing one lost power supply through a failed generator to the cells that went down",
+    note: "Grameenphone, 2026",
   },
   {
     id: "spectrum",
@@ -89,10 +61,10 @@ export const projects: Project[] = [
     title: "Spectrum Intelligence Dashboard",
     summary:
       "A market-wide view of spectrum across all four Bangladesh mobile operators, reconciled against BTRC gazette data, with scenario modelling and an executive Present Mode for planning and refarming decisions.",
-    stack: ["Python", "Dashboards", "Scenario modelling"],
-    span: "lg:col-span-5",
-    art: "spectrum",
-    note: "Grameenphone · 2026",
+    stack: ["Python", "dashboards", "scenario modelling"],
+    shot: "spectrum",
+    shotAlt: "The demo's band plan sheet, showing which operator holds each block of spectrum",
+    note: "Grameenphone, 2026",
     demo: "https://sushmoydatta.github.io/portfolio-demos/spectrum-map/",
   },
   {
@@ -102,9 +74,8 @@ export const projects: Project[] = [
     summary:
       "One reliable view of technology spending for Grameenphone's Technology Division, built from 2 years of PR, PO and BOQ data across 37 vendors and 7 Central Operations teams. Every figure traces back to its source.",
     stack: ["Python", "SQL", "ETL", "CapEx / OpEx"],
-    span: "lg:col-span-5",
     art: "ledger",
-    note: "Searchlite · in progress",
+    note: "Searchlite, in progress",
   },
   {
     id: "powercut",
@@ -112,12 +83,12 @@ export const projects: Project[] = [
     title: "Summer Power Cut Planner",
     summary:
       "Pick which mobile sites get a portable generator, press Play and see if you can beat the planner in the same power cut. Behind the replay are a dispatch plan, a 14-day test, long-term site fixes and a check of past trips and fuel. A working prototype on invented data.",
-    stack: ["Python", "Node.js", "TypeScript", "Optimisation", "Cost analysis"],
+    stack: ["Python", "Node.js", "TypeScript", "optimisation", "cost analysis"],
     link: "https://github.com/sushmoydatta/sushmoydatta.github.io/tree/main/projects/power-cut-planner",
     demo: "https://sushmoydatta.github.io/power-cut-planner/",
-    span: "lg:col-span-7",
-    art: "routes",
-    note: "Demo data",
+    shot: "powercut",
+    shotAlt: "The demo replaying one power cut twice: the visitor's generator plan beside the planner's",
+    note: "Runs on invented data",
   },
   {
     id: "cover",
@@ -125,11 +96,9 @@ export const projects: Project[] = [
     title: "Job Apply Helper",
     summary:
       "Paste a job posting and a resume to get a live ATS score with ranked fixes, an AI recruiter review, a tailored cover letter, bullet rewrites, interview prep and a Kanban tracker. Every output is grounded in the real resume, and it is free to use: a Cloudflare Worker keeps the API key server-side.",
-    stack: ["JavaScript", "Cloudflare Workers", "Groq · Llama 3.3 70B", "ATS scoring", "Python CLI"],
+    stack: ["JavaScript", "Cloudflare Workers", "Groq, Llama 3.3 70B", "ATS scoring", "Python CLI"],
     link: "https://github.com/sushmoydatta/Cover-Letter-Generator",
     demo: "https://sushmoydatta.github.io/Cover-Letter-Generator/",
-    span: "lg:col-span-5",
-    art: "rag",
   },
   {
     id: "recommend",
@@ -139,8 +108,6 @@ export const projects: Project[] = [
       "Content-based movie recommender. It combines genres, keywords, tagline, cast and director, ranks films by TF-IDF cosine similarity, and fuzzy-matches misspelled titles.",
     stack: ["Python", "scikit-learn", "TF-IDF", "CLI"],
     link: "https://github.com/sushmoydatta/Recommend-It",
-    span: "lg:col-span-5",
-    art: "vectors",
   },
   {
     id: "wellbeing",
@@ -150,8 +117,6 @@ export const projects: Project[] = [
       "Prototype campus support chatbot. A crisis check routes flagged messages to a safety response; other questions are answered from campus wellbeing documents through embedding search and an LLM.",
     stack: ["FastAPI", "sentence-transformers", "Groq", "JS"],
     link: "https://github.com/sushmoydatta/IIT-ISM-Student-Wellbeing-Assistant",
-    span: "lg:col-span-7",
-    art: "triage",
   },
   {
     id: "irs",
@@ -165,9 +130,8 @@ export const projects: Project[] = [
       { v: "30", l: "active at a time" },
       { v: "7,000", l: "time steps" },
     ],
-    span: "md:col-span-2 lg:col-span-7",
     art: "irs",
-    note: "Jul 2024 – May 2025",
+    note: "Jul 2024 to May 2025",
   },
   {
     id: "antenna",
@@ -181,9 +145,8 @@ export const projects: Project[] = [
       { v: "6.2 dBi", l: "gain" },
       { v: "90%", l: "efficiency" },
     ],
-    span: "lg:col-span-5",
     art: "antenna",
-    note: "Aug 2021 – Sep 2022",
+    note: "Aug 2021 to Sep 2022",
   },
 ];
 
@@ -198,9 +161,9 @@ export type Role = {
 
 export const experience: Role[] = [
   {
-    when: "Sep 2026 — Now",
+    when: "Sep 2026 to now",
     title: "Executive, Network Site Operations & Analytics",
-    org: "Searchlite Communications Ltd. · Grameenphone Technology Projects",
+    org: "Searchlite Communications Ltd., Grameenphone Technology Projects",
     place: "Dhaka",
     current: true,
     points: [
@@ -210,7 +173,7 @@ export const experience: Role[] = [
     ],
   },
   {
-    when: "Jun — Sep 2026",
+    when: "Jun to Sep 2026",
     title: "Intern, Radio Platform Operation, Technology Division",
     org: "Grameenphone Ltd",
     place: "Dhaka",
@@ -221,7 +184,7 @@ export const experience: Role[] = [
     ],
   },
   {
-    when: "Mar — May 2026",
+    when: "Mar to May 2026",
     title: "Technical Support Executive (NOC)",
     org: "Chittagong Online Limited",
     place: "Chattogram",
@@ -231,7 +194,7 @@ export const experience: Role[] = [
     ],
   },
   {
-    when: "Jan — Dec 2025",
+    when: "Jan to Dec 2025",
     title: "Teaching Assistant",
     org: "IIT (ISM) Dhanbad",
     place: "Dhanbad, India",
@@ -249,8 +212,8 @@ export const skills: { group: string; items: string[] }[] = [
 ];
 
 export const education = [
-  { degree: "M.Tech, Electronics & Communication Engineering", school: "IIT (Indian School of Mines), Dhanbad", when: "2024 — 2025", result: "CGPA 7.17 / 10" },
-  { degree: "B.Sc, Electronic & Telecommunication Engineering", school: "International Islamic University Chittagong", when: "2018 — 2023", result: "CGPA 3.19 / 4" },
+  { degree: "M.Tech, Electronics & Communication Engineering", school: "IIT (Indian School of Mines), Dhanbad", when: "2024 to 2025", result: "CGPA 7.17 / 10" },
+  { degree: "B.Sc, Electronic & Telecommunication Engineering", school: "International Islamic University Chittagong", when: "2018 to 2023", result: "CGPA 3.19 / 4" },
 ];
 
 export const leadership = [

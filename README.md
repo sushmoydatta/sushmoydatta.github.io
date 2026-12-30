@@ -1,6 +1,6 @@
 # Sushmoy Datta: Portfolio
 
-"Dark Spatial Editorial" portfolio built with React, TypeScript, Tailwind CSS v4 and Framer Motion.
+Portfolio built with React, TypeScript and Tailwind CSS v4. It opens on a small simulated mobile network: switch a site off and the neighbouring sectors turn up to cover the gap.
 
 ## Run it
 
@@ -19,16 +19,18 @@ Your photo is `src/assets/portrait.jpg`.
 
 | File | What it is |
 | --- | --- |
-| `src/components/GridFrame.tsx` | Fixed 1px architectural grid framing the viewport |
-| `src/components/Hero.tsx` | Kinetic serif headline, mono metadata tags, scroll-linked motion, stats |
-| `src/components/Orb.tsx` | 3D glass orb with a rotating network mesh (canvas) and mouse parallax |
-| `src/components/Marquee.tsx` | Scroll-velocity marquee that speeds up and reverses with scrolling |
-| `src/components/Bento.tsx` | 12-column bento grid of frosted glass cards with 3D tilt and spring entrances |
-| `src/components/ProjectArt.tsx` | Line drawing for each project |
-| `src/components/ui.tsx` | Neo-brutalist glass buttons, tags, section frame |
+| `src/lib/radio.ts` | The hero's network model: sites, sectors, signal, coverage and the repair steps |
+| `src/components/Coverage.tsx` | Draws that model as a signal map (WebGL) and runs the outage and repair |
+| `src/components/Hero.tsx` | Name, tagline and the map's controls |
+| `src/components/Work.tsx` | Projects, with screenshots of the live demos and the analyser's record-to-cause funnel |
+| `src/components/ProjectArt.tsx` | Line drawings for work that has no screenshot |
 | `src/components/Sections.tsx` | Nav, About, Experience, Skills, Credentials, Contact |
+| `src/components/DisplayMenu.tsx`, `src/settings.tsx` | Night, Day and Blueprint themes, and the Simple layout |
+| `src/index.css` | Colour and type tokens. One typeface, Mona Sans, served from this site |
 
-Motion respects the visitor's "reduce motion" setting.
+Project screenshots are in `src/assets/work/`. Retake them when a demo changes.
+
+With "reduce motion" on, or in the Simple layout, the map does not play by itself and changes are instant.
 
 ## Deploy to GitHub Pages
 
