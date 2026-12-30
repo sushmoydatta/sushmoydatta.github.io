@@ -1,140 +1,333 @@
-@import "@fontsource-variable/mona-sans/wdth.css";
+@import "@fontsource-variable/vollkorn/wght.css";
+@import "@fontsource-variable/hanken-grotesk/wght.css";
 @import "tailwindcss";
 
-/* Design tokens. Night is the default; Day and Blueprint override it below,
-   keyed off <html data-theme>, and every Tailwind colour class follows.
-   The hero map reads its own colours from MAP_COLOURS in settings.tsx. */
+/* Vollkorn tells the story, Hanken Grotesk carries the facts and controls.
+   The story's colours follow the time of day and are set per chapter in src/story/camera.ts. */
 @theme {
-  --color-page: #0d2229;
-  --color-raised: #14303a;
-  --color-ink: #ecf3f1;
-  --color-dim: #a5bdbf;
-  --color-line: #28454e;
-  --color-accent: #ffd6a0; /* strongest signal on the map */
-  --color-on-accent: #10262d;
-  --color-fault: #ff8a75;
-  --font-sans: "Mona Sans Variable", "Segoe UI", system-ui, sans-serif;
-}
-
-:root {
-  color-scheme: dark;
-}
-:root[data-theme="day"] {
-  --color-page: #e3ebea;
-  --color-raised: #d3dfdf;
-  --color-ink: #0d2a31;
-  --color-dim: #43606a;
-  --color-line: #b6c8c9;
-  --color-accent: #0b5360;
-  --color-on-accent: #f1f7f6;
-  --color-fault: #b0351f;
-  color-scheme: light;
-}
-:root[data-theme="blueprint"] {
-  --color-page: #0c3a6b;
-  --color-raised: #15497f;
-  --color-ink: #ffffff;
-  --color-dim: #c7dcf2;
-  --color-line: #37699f;
-  --color-accent: #dcecff;
-  --color-on-accent: #0c3a6b;
-  --color-fault: #ff9f9f;
+  --color-plum: #2b1a3d;
+  --font-story: "Vollkorn Variable", Georgia, serif;
+  --font-sans: "Hanken Grotesk Variable", "Segoe UI", system-ui, sans-serif;
 }
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 80px;
-  background: var(--color-page);
 }
 body {
   margin: 0;
-  background: var(--color-page);
-  color: var(--color-ink);
+  color: var(--color-plum);
   font-family: var(--font-sans);
   font-size: 1.0625rem;
-  line-height: 1.6;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
-  overflow-x: clip;
 }
 
-/* One family. Width carries the hierarchy: wide for headings, normal for reading. */
 @layer components {
+  .wrap {
+    margin-inline: auto;
+    max-width: 1180px;
+    padding-inline: clamp(1.25rem, 4vw, 4rem);
+  }
+  .type-name,
+  .type-chapter,
+  .type-question,
+  .type-block,
+  .type-lead,
+  .type-story {
+    font-family: var(--font-story);
+    text-wrap: balance;
+  }
   .type-name {
-    font-size: clamp(2.6rem, 8.3vw, 8.4rem);
-    font-stretch: 125%;
-    font-weight: 560;
-    line-height: 0.92;
-    letter-spacing: -0.045em;
-  }
-  .type-section {
-    font-size: clamp(2rem, 4.4vw, 4rem);
-    font-stretch: 118%;
-    font-weight: 540;
-    line-height: 1.04;
+    font-size: clamp(3.4rem, 7.6vw, 7.5rem);
+    font-weight: 700;
+    line-height: 0.88;
     letter-spacing: -0.035em;
-    text-wrap: balance;
   }
-  .type-title {
-    font-size: clamp(1.5rem, 2.3vw, 2.1rem);
-    font-stretch: 112%;
-    font-weight: 560;
-    line-height: 1.14;
-    letter-spacing: -0.022em;
-    text-wrap: balance;
+  .type-chapter {
+    font-size: clamp(2.1rem, 4.3vw, 4rem);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.025em;
+  }
+  .type-question {
+    font-size: clamp(1.7rem, 3.1vw, 2.9rem);
+    font-weight: 650;
+    line-height: 1.08;
+    letter-spacing: -0.018em;
+  }
+  .type-lead {
+    font-size: clamp(1.45rem, 2.3vw, 2.1rem);
+    font-weight: 500;
+    line-height: 1.25;
+  }
+  h1 + .type-lead {
+    margin-top: 1.5rem;
+  }
+  .type-story {
+    margin-top: 1rem;
+    font-size: clamp(1.1875rem, 1.45vw, 1.375rem);
+    line-height: 1.42;
+    text-wrap: pretty;
+  }
+  .type-block {
+    font-size: 1.75rem;
+    font-weight: 650;
+    line-height: 1.2;
   }
   .type-item {
     font-size: 1.1875rem;
-    font-stretch: 106%;
-    font-weight: 580;
+    font-weight: 680;
     line-height: 1.3;
-    letter-spacing: -0.01em;
   }
-  .type-small {
-    font-size: 0.9375rem;
-    line-height: 1.5;
+  .btn {
+    display: inline-flex;
+    min-height: 2.875rem;
+    align-items: center;
+    border: 2px solid currentColor;
+    border-radius: 999px;
+    padding: 0.35rem 1.35rem;
+    font-weight: 650;
+    cursor: pointer;
   }
-  .wrap {
-    margin-inline: auto;
-    max-width: 1440px;
-    padding-inline: clamp(1.25rem, 4vw, 4rem);
+  .btn-solid {
+    border-color: var(--color-plum);
+    background: var(--color-plum);
+    color: #fff;
   }
-}
-
-/* Simple layout: smaller headings. Motion is switched off in useCalm(). */
-:root[data-layout="simple"] .type-name {
-  font-size: clamp(2.4rem, 5.5vw, 5rem);
-}
-:root[data-layout="simple"] .type-section {
-  font-size: clamp(1.75rem, 3vw, 2.5rem);
-}
-
-/* Keeps the hero text readable over the map without hiding the map. */
-.hero-shade {
-  background:
-    linear-gradient(to top, var(--color-page) 0%, color-mix(in srgb, var(--color-page) 88%, transparent) 30%, transparent 68%),
-    linear-gradient(to bottom, color-mix(in srgb, var(--color-page) 70%, transparent), transparent 18%);
-}
-@media (max-width: 1023px) {
-  /* On narrow screens the text is taller, so the shade starts right under the name. */
-  .hero-shade {
-    background: linear-gradient(to top, var(--color-page) 0%, color-mix(in srgb, var(--color-page) 94%, transparent) 50%, transparent 70%);
+  .btn-solid:hover {
+    background: #4a3163;
+  }
+  .btn-quiet:hover {
+    background: color-mix(in srgb, currentColor 12%, transparent);
   }
 }
 
-::selection {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
+/* ---- the story */
+.story {
+  position: relative;
+  background: var(--sky, #f4b942);
+  color: var(--ink, #2b1a3d);
 }
+.track {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100lvh;
+  overflow: hidden;
+  --e: 0;
+  --f: 0;
+}
+.chapter {
+  position: relative;
+  height: 190vh;
+  pointer-events: none;
+}
+.chapter[data-chapter="next"],
+.chapter[data-chapter="elements"] {
+  height: 230vh;
+}
+.pin {
+  position: sticky;
+  top: 0;
+  display: flex;
+  height: 100vh;
+  height: 100svh;
+  align-items: center;
+  padding-inline: clamp(1.25rem, 5vw, 5rem);
+}
+.caption {
+  width: min(31rem, 35vw);
+  opacity: var(--show, 1);
+}
+.caption :is(a, button, label) {
+  pointer-events: auto;
+}
+[data-chapter="top"] .caption {
+  width: min(44rem, 46vw);
+}
+
+/* ---- drawing */
+.stars {
+  opacity: var(--stars, 0);
+}
+.sun {
+  opacity: calc(var(--sun, 0) * 3);
+  transform: translateY(calc(52vh - var(--sun, 0) * 35vh));
+}
+.slider {
+  accent-color: var(--color-plum);
+  height: 2rem;
+}
+.tower {
+  pointer-events: none;
+}
+[data-active="elements"] .phone {
+  pointer-events: auto;
+}
+[data-active="healing"] .tower {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.lamp {
+  fill: #ffe39a;
+  stroke: #2b1a3d;
+  stroke-width: 2.5;
+  transition: fill 0.3s;
+}
+.tower[data-dark="true"] .lamp {
+  fill: #ff5a4f;
+}
+.domes g {
+  transition: transform 0.9s cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+.remembered {
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+[data-active="question"] .remembered {
+  opacity: 1;
+}
+.waves path {
+  opacity: 0.9;
+}
+[data-active]:not([data-active="top"], [data-active="antenna"]) .waves {
+  display: none;
+}
+
+/* One heartbeat, then the signal that carries it. */
+@media (prefers-reduced-motion: no-preference) {
+  .waves path {
+    animation: beat 1.6s ease-out infinite;
+  }
+  .pulse {
+    stroke-dasharray: 100;
+    animation: pulse 1.6s linear infinite;
+  }
+}
+@keyframes beat {
+  0%, 45% { opacity: 0; transform: scale(0.86); }
+  58% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.1); }
+}
+@keyframes pulse {
+  0% { stroke-dashoffset: 100; }
+  45%, 80% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+/* ---- finding the way */
+.skip {
+  position: sticky;
+  top: max(1rem, env(safe-area-inset-top));
+  display: block;
+  width: fit-content;
+  margin: 0 clamp(1rem, 3vw, 2.5rem) 0 auto;
+  pointer-events: auto;
+  border-radius: 999px;
+  background: #fff;
+  padding: 0.6rem 1.15rem;
+  color: var(--color-plum);
+  font-weight: 650;
+}
+.skip:hover {
+  background: var(--color-plum);
+  color: #fff;
+}
+.chapters {
+  position: sticky;
+  z-index: 20;
+  top: 50vh;
+  float: right;
+  display: flex;
+  width: 0;
+  height: 0;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  margin-right: 1.25rem;
+}
+.chapters a {
+  position: relative;
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: none;
+  place-items: center;
+}
+.chapters a::before {
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  content: "";
+}
+.chapters a[aria-current]::before {
+  background: currentColor;
+}
+.chapters span {
+  position: absolute;
+  right: 2rem;
+  border-radius: 6px;
+  background: #fff;
+  padding: 0.2rem 0.6rem;
+  color: var(--color-plum);
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.chapters a:is(:hover, :focus-visible) span {
+  opacity: 1;
+}
+
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 3px solid currentColor;
   outline-offset: 3px;
-  border-radius: 4px;
 }
-.on-band :focus-visible {
-  outline-color: var(--color-on-accent);
+
+/* Phones held sideways: smaller type, art still beside the text. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .caption {
+    width: 40vw;
+    font-size: 0.875rem;
+    line-height: 1.35;
+  }
+  .caption :is(.type-chapter, .type-question) {
+    font-size: 1.5rem;
+  }
+  .caption .type-story {
+    margin-top: 0.6rem;
+    font-size: 0.9375rem;
+  }
+}
+@media (max-width: 899px) and (orientation: portrait) {
+  .chapters {
+    display: none;
+  }
+  .pin {
+    align-items: flex-end;
+    padding-bottom: 1.75rem;
+  }
+  .caption,
+  [data-chapter="top"] .caption {
+    width: 100%;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  .domes g,
+  .lamp,
+  .remembered {
+    transition: none;
+  }
+  .chapter,
+  .chapter[data-chapter] {
+    height: 130vh;
   }
 }

@@ -12,14 +12,71 @@ export const profile = {
   github: "https://github.com/sushmoydatta",
 };
 
-export const about = {
-  lead:
-    "I'm a telecom and network engineer working where radio networks meet data.",
-  body: [
-    "I'm an Executive in Network Site Operations & Analytics at Searchlite Communications, working on Grameenphone technology projects. My current work is a cost governance platform for Grameenphone's Technology Division.",
-    "Before this I interned in Radio Platform Operation at Grameenphone and worked 24/7 NOC support at Chittagong Online. I hold an M.Tech in Electronics & Communication Engineering from IIT (ISM) Dhanbad, where my thesis used online learning to control intelligent reflecting surfaces for energy-efficient 5G/6G access.",
-  ],
-};
+/* The story. Each chapter has one job title or place, one or two sentences, and a scene in src/story/. */
+export type Chapter = { id: string; name: string; where?: string; title: string; text?: string[]; note?: string };
+
+export const story: Chapter[] = [
+  {
+    id: "top",
+    name: "Start",
+    title: "Sushmoy Datta",
+    text: ["I started with one antenna.", "Now I work on a whole network."],
+  },
+  {
+    id: "antenna",
+    name: "One antenna",
+    where: "Chattogram, 2021 to 2022",
+    title: "One antenna, one heartbeat",
+    text: [
+      "My B.Sc. thesis was a patch antenna for a wearable heart rate monitor, made for simple daily checks in elderly care.",
+      "It had to be small, use a cheap board, and work on the body.",
+    ],
+  },
+  {
+    id: "elements",
+    name: "A thousand elements",
+    where: "Dhanbad, 2024 to 2025",
+    title: "Then a wall of a thousand",
+    text: [
+      "A reflecting surface can bend a radio signal towards a phone. For my M.Tech. thesis, an algorithm learned which 30 of its 1,000 elements to switch on while the channel kept changing.",
+    ],
+    note: "An illustration of the idea, not the thesis simulation.",
+  },
+  {
+    id: "between",
+    name: "Chapters 3 to 6",
+    title: "Chapters 3 to 6 go here",
+    text: ["The night shift, 17.7 million records, the country's airwaves, and keeping it running: outages, field workflow and cost."],
+    note: "This stop is only in the preview.",
+  },
+  {
+    id: "next",
+    name: "What I want to master next",
+    where: "My independent research, ongoing",
+    title: "What I want to master next",
+    text: [
+      "Power, core, transport and radio are run as separate layers. But a fault in one shows up as alarms in the others.",
+      "I want to understand how they are linked, so that one better decision can improve both cost and service.",
+    ],
+  },
+  {
+    id: "healing",
+    name: "Self-healing",
+    title: "A network that repairs itself",
+    text: ["When a site fails, its neighbours can adjust to cover the gap. I study how a network can choose that repair on its own, and keep improving it."],
+    note: "An illustration. Tap any tower to switch it off.",
+  },
+  {
+    id: "question",
+    name: "The open question",
+    title: "How accurate and how fresh must a network's knowledge be before it can repair itself?",
+    text: [
+      "To practise, I am building a simulation of nine 5G sites in Vienna from public street measurements. The failures and repairs are simulated.",
+      "So far, a simple rule has kept a more accurate map than my learning method, yet recovery did not clearly change. That result is why I ask.",
+    ],
+    note: "Filled: coverage now. Dashed: the coverage an old map remembers.",
+  },
+];
 
 export type Project = {
   id: string;
@@ -32,7 +89,6 @@ export type Project = {
   demo?: string; // live demo on dummy data; takes the card click over `link`
   shot?: "rca" | "spectrum" | "powercut"; // screenshot of the live demo, in src/assets/work
   shotAlt?: string;
-  art?: "ledger" | "irs" | "antenna"; // line drawing, for work with no screenshot
   note?: string;
 };
 
@@ -74,7 +130,6 @@ export const projects: Project[] = [
     summary:
       "One reliable view of technology spending for Grameenphone's Technology Division, built from 2 years of PR, PO and BOQ data across 37 vendors and 7 Central Operations teams. Every figure traces back to its source.",
     stack: ["Python", "SQL", "ETL", "CapEx / OpEx"],
-    art: "ledger",
     note: "Searchlite, in progress",
   },
   {
@@ -130,7 +185,6 @@ export const projects: Project[] = [
       { v: "30", l: "active at a time" },
       { v: "7,000", l: "time steps" },
     ],
-    art: "irs",
     note: "Jul 2024 to May 2025",
   },
   {
@@ -140,12 +194,6 @@ export const projects: Project[] = [
     summary:
       "B.Sc thesis, IIUC. A miniaturised FR-4 patch antenna designed in CST Microwave Studio as the core of a simple wearable for elderly heart care.",
     stack: ["CST Microwave Studio", "RF design"],
-    figures: [
-      { v: "−28 dB", l: "return loss" },
-      { v: "6.2 dBi", l: "gain" },
-      { v: "90%", l: "efficiency" },
-    ],
-    art: "antenna",
     note: "Aug 2021 to Sep 2022",
   },
 ];
@@ -167,9 +215,9 @@ export const experience: Role[] = [
     place: "Dhaka",
     current: true,
     points: [
-      "Developing a cost governance platform that gives Grameenphone's Technology Division management one reliable view of technology spending.",
-      "Automating CapEx, OpEx and vendor cost analysis over 2 years of PR, PO and BOQ data across 37 vendors and 7 Central Operations teams.",
-      "Building backend and frontend parts of automation tools, dashboards and reporting workflows.",
+      "Analysing site outage data and how long portable generators run to keep sites on air during power cuts.",
+      "Studying fault workflow data from every circle in Bangladesh, to find overlapping field tasks and where more people or resources are needed.",
+      "Building a cost governance platform over 2 years of PR, PO and BOQ data across 37 vendors and 7 Central Operations teams, and presenting findings to managers.",
     ],
   },
   {
@@ -189,8 +237,8 @@ export const experience: Role[] = [
     org: "Chittagong Online Limited",
     place: "Chattogram",
     points: [
-      "Kept 300+ network devices at 99.9%+ uptime and cut average fault-resolution time by 30% through proactive monitoring with Zabbix and MRTG.",
-      "Resolved 15+ incidents a day across backbone, fiber and wireless networks for enterprise clients including banks.",
+      "Monitored more than 300 network devices around the clock with Zabbix and MRTG.",
+      "Coordinated field and technical teams on 15+ incidents a day across backbone, fiber and wireless networks.",
     ],
   },
   {
