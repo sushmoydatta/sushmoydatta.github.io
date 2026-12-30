@@ -156,15 +156,14 @@ export const projects: Project[] = [
   {
     id: "irs",
     kind: "Research",
-    title: "Online Caching Policies for Control of Intelligent Reflecting Surfaces",
+    title: "Online Policies for Control of Intelligent Reflecting Surfaces",
     summary:
-      "M.Tech thesis, IIT (ISM) Dhanbad, under Prof. Samrat Mukhopadhyay. FTRL-based online-learning control for IRS with 250+ reflecting elements, for energy-efficient access in dense 5G/6G networks.",
-    stack: ["Online learning", "FTRL", "IRS", "MATLAB"],
+      "M.Tech thesis, IIT (ISM) Dhanbad, under Prof. Samrat Mukhopadhyay. Online learning that chooses which reflecting elements to switch on when the channel changes fast. Simulated under Rayleigh fading, comparing FTRL with FTPL.",
+    stack: ["Online learning", "FTRL", "IRS", "Python"],
     figures: [
-      { v: "−30%", l: "power" },
-      { v: "−40%", l: "active elements" },
-      { v: ">15 dB", l: "SNR held" },
-      { v: "<10⁻³", l: "BER" },
+      { v: "1,000", l: "elements simulated" },
+      { v: "30", l: "active at a time" },
+      { v: "7,000", l: "time steps" },
     ],
     span: "md:col-span-2 lg:col-span-7",
     art: "irs",
@@ -184,7 +183,7 @@ export const projects: Project[] = [
     ],
     span: "lg:col-span-5",
     art: "antenna",
-    note: "Aug 2022 – Sep 2023",
+    note: "Aug 2021 – Sep 2022",
   },
 ];
 
