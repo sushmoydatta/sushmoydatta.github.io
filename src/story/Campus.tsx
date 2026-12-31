@@ -1,16 +1,17 @@
 import { useCallback, useMemo, useRef, useState, type PointerEvent } from "react";
 import { GATE_X } from "./camera";
 import { Gate } from "./Gate";
-import { Person, PhoneArm } from "./Person";
+import { Person, SIZE } from "./Person";
 
 /* The reflecting surface. 40 x 25 tiles make exactly 1,000 elements. Each tile's channel to the phone is a
    small random fading model that changes as the phone moves; the strongest 30 are switched on. */
 const COLS = 40;
 const ROWS = 25;
 const ON = 30;
-const TILE = 10;
-const WALL = { x: -200, y: -420 };
-export const PHONE = { min: -130, max: 370 };
+const TILE = 6;
+const WALL = { x: -115, y: -292 }; // the close-up
+const PANEL = { x: 222, y: 56, w: 76, h: 34 }; // the surface itself, at the person's scale
+export const PHONE = { min: -30, max: 300 };
 
 const rand = (() => {
   let s = 20250;
@@ -36,9 +37,9 @@ const strongest = (px: number) =>
     .slice(0, ON)
     .map(([, i]) => TILES[i]);
 
-const wallPath = TILES.map((t) => `M${t.x + 1} ${t.y + 1}h8v8h-8z`).join("");
+const wallPath = TILES.map((t) => `M${t.x + 1} ${t.y + 1}h4.600v4.600h-4.600z`).join("");
 const TOWER = { x: -530, y: -300 };
-const BLOCK = { x: -335, y: -205, w: 112 };
+const BLOCK = { x: -200, y: -55, w: 90 };
 const arch = (x: number) => `M${x - 24} 330V268Q${x - 24} 236 ${x} 236Q${x + 24} 236 ${x + 24} 268V330Z`;
 const BAYS = [-430, -364, -298, -232, -166, 166, 232, 298, 364, 430];
 
@@ -79,7 +80,9 @@ const Heritage = () => (
 
 export function Campus({ phone, onPhone }: { phone: number; onPhone: (x: number) => void }) {
   const lit = useMemo(() => strongest(phone), [phone]);
-  const tip = { x: phone - 28, y: 148 };
+  // the phone in the person's hand, and the middle of the surface
+  const tip = { x: phone - 48 * SIZE, y: 330 - 177 * SIZE };
+  const mid = { x: PANEL.x + PANEL.w / 2, y: PANEL.y + PANEL.h / 2 };
   const g = useRef<SVGGElement>(null);
   const [held, setHeld] = useState(false);
   const move = useCallback(
@@ -92,7 +95,7 @@ export function Campus({ phone, onPhone }: { phone: number; onPhone: (x: number)
     [onPhone],
   );
   // Where the straight line from the tower to the phone runs into the building.
-  const hitY = TOWER.y + ((BLOCK.x - TOWER.x) / (tip.x - TOWER.x)) * (tip.y - TOWER.y);
+  const hitY = TOWER.y + ((BLOCK.x - 6 - TOWER.x) / (tip.x - TOWER.x)) * (tip.y - TOWER.y);
 
   return (
     <g ref={g}>
@@ -101,16 +104,11 @@ export function Campus({ phone, onPhone }: { phone: number; onPhone: (x: number)
       {/* IIUC, Chattogram: where the antenna was made */}
       <g className="past" transform={`translate(${GATE_X} 0)`}>
         <Gate />
-        <g transform="translate(285 2)">
-          <Person />
-          <PhoneArm />
-          <path d="M18 134Q40 176 14 180L-40 126" stroke="#f3c6c6" strokeWidth="21" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-        </g>
       </g>
 
       {/* the road from one city to the next */}
       <g className="past">
-      {[-1180, -1010, -860, -700].map((x, i) => (
+      {[-900, -760, -640].map((x, i) => (
         <g key={x}>
           <path d={`M${x - 90} 330Q${x} ${190 - (i % 2) * 60} ${x + 90} 330Z`} fill="#b9777f" opacity="0.45" />
           <rect x={x + 40} y={270} width="8" height="60" fill="#4a2a3f" />
@@ -121,11 +119,6 @@ export function Campus({ phone, onPhone }: { phone: number; onPhone: (x: number)
 
       {/* IIT (ISM), Dhanbad */}
       <Heritage />
-      {/* the steel frame that holds the reflecting surface */}
-      <path d={`M-160 ${WALL.y + 250}V96M160 ${WALL.y + 250}V96M-60 ${WALL.y + 250}V44M60 ${WALL.y + 250}V44M-160 -90L-60 -160M160 -90L60 -160`} stroke="#5b4a6b" strokeWidth="8" fill="none" />
-      <rect x={WALL.x - 10} y={WALL.y - 10} width={COLS * TILE + 20} height={ROWS * TILE + 20} rx="4" fill="#2b1a3d" />
-      <path d={wallPath} fill="#c07a5e" />
-
       {/* the base station */}
       <g stroke="#3b2a52" fill="none" strokeLinecap="round">
         <path d={`M${TOWER.x - 44} 330L${TOWER.x - 9} ${TOWER.y}M${TOWER.x + 44} 330L${TOWER.x + 9} ${TOWER.y}M${TOWER.x} ${TOWER.y}v-30`} strokeWidth="6" />
@@ -139,31 +132,46 @@ export function Campus({ phone, onPhone }: { phone: number; onPhone: (x: number)
       {/* the building in the way */}
       <rect x={BLOCK.x} y={BLOCK.y} width={BLOCK.w} height={330 - BLOCK.y} fill="#b9625c" />
       <rect x={BLOCK.x - 6} y={BLOCK.y} width={BLOCK.w + 12} height="14" fill="#f7e3bd" />
-      {Array.from({ length: 12 }, (_, i) => (
-        <rect key={i} x={BLOCK.x + 20 + (i % 2) * 48} y={BLOCK.y + 40 + Math.floor(i / 2) * 76} width="26" height="44" fill="#5a2533" />
+      {Array.from({ length: 8 }, (_, i) => (
+        <rect key={i} x={BLOCK.x + 16 + (i % 2) * 38} y={BLOCK.y + 34 + Math.floor(i / 2) * 82} width="22" height="44" fill="#5a2533" />
       ))}
 
-      {/* the signal: tower to the 30 elements that are on, then to the phone */}
-      <g className="beam" fill="none" stroke="#fff3c9">
-        <path d={lit.map((t) => `M${TOWER.x} ${TOWER.y}L${t.x + 5} ${t.y + 5}`).join("")} strokeWidth="1.300" strokeOpacity="0.6" />
-        <path d={lit.map((t) => `M${t.x + 5} ${t.y + 5}L${tip.x} ${tip.y}`).join("")} strokeWidth="1.600" strokeOpacity="0.85" />
+      {/* the reflecting surface, on the roof */}
+      <path d={`M${PANEL.x + 16} ${PANEL.y + PANEL.h}V106M${PANEL.x + PANEL.w - 16} ${PANEL.y + PANEL.h}V106`} stroke="#3b2a52" strokeWidth="5" />
+      <rect x={PANEL.x} y={PANEL.y} width={PANEL.w} height={PANEL.h} rx="3" fill="#c07a5e" stroke="#2b1a3d" strokeWidth="4" />
+      <path d={Array.from({ length: 9 }, (_, i) => `M${PANEL.x + (i + 1) * 7.6} ${PANEL.y}v${PANEL.h}`).join("") + `M${PANEL.x} ${PANEL.y + 11}h${PANEL.w}M${PANEL.x} ${PANEL.y + 23}h${PANEL.w}`} stroke="#2b1a3d" strokeWidth="1" />
+
+      {/* the signal: tower to surface to phone, round the building in the way */}
+      <path d={`M${TOWER.x} ${TOWER.y}L${PANEL.x} ${PANEL.y}L${PANEL.x} ${PANEL.y + PANEL.h}Z`} fill="#fff3c9" opacity="0.4" />
+      <path d={`M${PANEL.x} ${PANEL.y + PANEL.h}L${tip.x} ${tip.y}L${PANEL.x + PANEL.w} ${PANEL.y + PANEL.h}Z`} fill="#fff3c9" opacity="0.5" />
+      <g className="beam" fill="none" stroke="#fffdf2" strokeWidth="4" strokeLinecap="round">
+        <path d={`M${TOWER.x} ${TOWER.y}L${PANEL.x} ${mid.y}`} />
+        <path d={`M${mid.x} ${mid.y}L${tip.x} ${tip.y}`} />
       </g>
-      <path d={lit.map((t) => `M${t.x} ${t.y}h10v10h-10z`).join("")} fill="#fff3c9" />
-      <g stroke="#ff5a4f" strokeWidth="4" fill="none" strokeLinecap="round">
-        <path d={`M${TOWER.x} ${TOWER.y}L${BLOCK.x} ${hitY}`} strokeDasharray="9 9" />
-        <path d={`M${BLOCK.x - 10} ${hitY - 10}l20 20m0-20l-20 20`} />
-      </g>
-      <g className="labels" fontSize="19" fontWeight="700" fill="#2b1a3d" stroke="#fbf0dc" strokeWidth="4" paintOrder="stroke">
-        <text x={TOWER.x - 30} y={TOWER.y - 50}>Base station</text>
-        <text y={WALL.y - 22} textAnchor="middle">Reflecting surface, 1,000 elements</text>
-        <text x={TOWER.x + 34} y={BLOCK.y - 68}>Direct path blocked</text>
-        <text x={phone + 10} y={362} textAnchor="middle">Phone</text>
+      <g stroke="#c8332b" strokeWidth="3.500" fill="none" strokeLinecap="round">
+        <path d={`M${TOWER.x} ${TOWER.y}L${BLOCK.x - 6} ${hitY}`} strokeDasharray="8 10" />
+        <path d={`M${BLOCK.x - 15} ${hitY - 9}l18 18m0-18l-18 18`} />
       </g>
 
-      {/* the same person, now with the phone; drag sideways */}
+      {/* close-up of the surface: every element, with the 30 that are on */}
+      <g className="labels">
+        <path d={`M${WALL.x - 14} ${WALL.y + 166}L${PANEL.x} ${PANEL.y}L${WALL.x + 254} ${WALL.y + 166}`} fill="none" stroke="#2b1a3d" strokeWidth="2" strokeDasharray="4 6" />
+        <rect x={WALL.x - 14} y={WALL.y - 14} width="268" height="180" rx="14" fill="#2b1a3d" />
+        <path d={wallPath} fill="#c07a5e" />
+        <path d={lit.map((t) => `M${t.x} ${t.y}h6v6h-6z`).join("")} fill="#fff3c9" stroke="#fff3c9" strokeWidth="1.500" />
+      </g>
+
+      <g className="labels" fontSize="19" fontWeight="700" fill="#2b1a3d" stroke="#fbf0dc" strokeWidth="4" paintOrder="stroke">
+        <text x={TOWER.x - 30} y={TOWER.y - 50}>Base station</text>
+        <text x={WALL.x + 120} y={WALL.y - 26} textAnchor="middle">Close-up: 1,000 elements, 30 on</text>
+        <text x={PANEL.x + PANEL.w + 10} y={PANEL.y + 22}>Surface</text>
+        <text x={TOWER.x + 40} y={BLOCK.y - 4}>Blocked</text>
+        <text x={phone} y={362} textAnchor="middle">Phone</text>
+      </g>
+
+      {/* the same person, from the gate to here; drag sideways */}
       <g
         className="phone"
-        transform={`translate(${phone} 0)`}
         style={{ cursor: held ? "grabbing" : "grab", touchAction: "pan-y" }}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -173,9 +181,10 @@ export function Campus({ phone, onPhone }: { phone: number; onPhone: (x: number)
         onPointerUp={() => setHeld(false)}
         onPointerCancel={() => setHeld(false)}
       >
-        <rect x="-60" y="40" width="130" height="300" fill="transparent" />
-        <Person stride={phone / 17} />
-        <PhoneArm />
+        <g data-walker>
+          <rect x="-60" y="40" width="130" height="300" fill="transparent" />
+          <Person />
+        </g>
       </g>
     </g>
   );

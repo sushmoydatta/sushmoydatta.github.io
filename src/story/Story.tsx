@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { profile, story, type Chapter } from "../data";
 import { ButtonLink } from "../components/ui";
-import { PLACE, between, viewAt, type SceneId, type View } from "./camera";
+import { AT_GATE, PLACE, between, viewAt, type SceneId, type View } from "./camera";
+import { pose } from "./Person";
 import { Campus, PHONE } from "./Campus";
 import { Network, TOWERS, type Health } from "./Network";
-import { Wrist, WristWaves } from "./Wrist";
 
 const STARS = Array.from({ length: 70 }, (_, i) => ({ x: (i * 61.803) % 100, y: (i * 37.71) % 62, r: 0.8 + ((i * 7) % 5) * 0.28 }));
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const calmQuery = "(prefers-reduced-motion: reduce)";
+const SPAN = 1.5; // screens of scrolling that one camera move takes
 
 /* The person takes a moment to walk to where the slider points. */
 function useWalk(goal: number) {
@@ -41,6 +42,19 @@ export function Story() {
   const [active, setActive] = useState("top");
   const [phone, setPhone] = useState(230);
   const walked = useWalk(phone);
+  // The person's journey: 0 standing at the gate, 1 in Dhanbad following the slider.
+  const journey = useRef({ e: 0, x: walked, moving: false });
+  const person = useCallback(() => {
+    const j = journey.current;
+    const x = AT_GATE + (j.x - AT_GATE) * j.e;
+    const amp = j.e > 0.01 && j.e < 0.99 ? Math.sin(Math.PI * j.e) ** 0.4 : j.moving ? 1 : 0.2;
+    pose(stage.current!.querySelector("[data-walker]"), x, Math.sin(x / 15) * amp, clamp(j.e * 4));
+  }, []);
+  useEffect(() => {
+    journey.current.x = walked;
+    journey.current.moving = walked !== phone;
+    person();
+  }, [walked, phone, person]);
   const [health, setHealth] = useState<Health>({ off: null, healed: false });
 
   useEffect(() => {
@@ -56,7 +70,7 @@ export function Story() {
       raf = 0;
       const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
       last = now;
-      smooth = calm.matches || Math.abs(scrollY - smooth) < 0.5 ? scrollY : smooth + (scrollY - smooth) * (1 - Math.exp(-7 * dt));
+      smooth = calm.matches || Math.abs(scrollY - smooth) < 0.5 ? scrollY : smooth + (scrollY - smooth) * (1 - Math.exp(-5 * dt));
       const lag = scrollY - smooth; // how far the camera still trails the page
       if (lag) queue();
       const w = st.clientWidth;
@@ -65,15 +79,15 @@ export function Story() {
 
       // Which chapter is pinned, how far through it we are (t), and how far towards the next one (u).
       let i = 0;
-      parts.forEach((p, n) => p.getBoundingClientRect().top + lag <= h && n > 0 && (i = n));
+      parts.forEach((p, n) => p.getBoundingClientRect().top + lag <= h * SPAN && n > 0 && (i = n));
       const top = parts[i].getBoundingClientRect().top + lag;
       let u = 0;
       if (i > 0 && top > 0) {
         i -= 1;
-        u = clamp(1 - top / h);
+        u = clamp(1 - top / (h * SPAN));
       }
       const box = parts[i].getBoundingClientRect();
-      const t = u > 0 ? 1 : clamp(-(box.top + lag) / Math.max(1, box.height - h));
+      const t = u > 0 ? 1 : clamp(-(box.top + lag) / Math.max(1, box.height - h * SPAN));
       if (calm.matches) {
         i = Math.min(parts.length - 1, i + Math.round(u));
         u = 0;
@@ -96,12 +110,7 @@ export function Story() {
         const s = v.z * p.s * unit;
         const g = scenes.current[key];
         if (!g) continue;
-        const shown =
-          key === "wrist"
-            ? clamp((s / unit - 0.03) * 60)
-            : key === "campus"
-              ? clamp((7.5 - s / unit) / 3.5) * clamp((s / unit - 0.12) * 5)
-              : clamp((4 - v.z) / 1.8);
+        const shown = key === "campus" ? clamp((s / unit - 0.12) * 5) : clamp((4 - v.z) / 1.8);
         g.style.display = shown > 0.004 ? "" : "none";
         g.style.opacity = String(shown);
         g.setAttribute(
@@ -109,6 +118,12 @@ export function Story() {
           `translate(${(cx + (p.x - v.x) * v.z * unit).toFixed(2)} ${(cy + (p.y - v.y) * v.z * unit).toFixed(2)}) scale(${s.toFixed(5)})`,
         );
       }
+
+      // Walk to Dhanbad while the camera travels there.
+      const moving = id === "antenna" && next === "elements" ? u : 0;
+      const order = parts.findIndex((p) => p.dataset.chapter === "elements");
+      journey.current.e = i >= order ? 1 : moving * moving * (3 - 2 * moving);
+      person();
 
       const css = st.style;
       root.current!.style.setProperty("--sky", v.look.sky);
@@ -133,7 +148,7 @@ export function Story() {
       removeEventListener("resize", queue);
       calm.removeEventListener("change", queue);
     };
-  }, []);
+  }, [person]);
 
   // After a tower goes off, leave the gap visible for a moment before the neighbours respond.
   useEffect(() => {
@@ -192,10 +207,6 @@ export function Story() {
             </g>
             <g ref={(e) => void (scenes.current.campus = e)}>
               <Campus phone={walked} onPhone={setPhone} />
-            </g>
-            <g ref={(e) => void (scenes.current.wrist = e)} className="past">
-              <WristWaves />
-              <Wrist />
             </g>
           </svg>
         </div>

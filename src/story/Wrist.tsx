@@ -1,7 +1,7 @@
 /* A forearm wearing a small patch antenna as a watch. The antenna's centre is 0,0. */
 export function Wrist() {
   return (
-    <g transform="rotate(24)">
+    <g>
       {/* hand: thumb, fingers, palm */}
       <path d="M-205 70C-250 120-300 140-350 138" stroke="#8a4f35" strokeWidth="54" strokeLinecap="round" fill="none" />
       <g stroke="#9c5c3e" strokeWidth="47" strokeLinecap="round" fill="none">
@@ -17,10 +17,10 @@ export function Wrist() {
       </g>
       <path d="M340-98C200-98 60-90-90-88C-160-88-220-104-300-92C-352-84-366-50-366-8C-366 50-346 92-290 98C-220 104-160 90-90 88C60 90 200 98 340 98Z" fill="#a9674a" />
       <path d="M340 98C200 98 60 90-90 88C-160 90-220 104-290 98C-318 95-338 82-350 62C-250 72-120 52-20 54C120 56 230 62 340 62Z" fill="#8a4f35" />
-      {/* sleeve */}
-      <path d="M326-132L1100-160V160L326 132Q312 0 326-132Z" fill="#f3c6c6" />
-      <path d="M326 132L1100 160V70L320 62Q320 100 326 132Z" fill="#e4a9ae" />
-      <rect x="304" y="-138" width="46" height="276" rx="16" fill="#fbe0de" />
+      {/* sleeve, to the elbow */}
+      <path d="M326-118L480-114A114 114 0 0 1 480 114L326 118Q312 0 326-118Z" fill="#f3c6c6" />
+      <path d="M326 118L480 114A114 114 0 0 0 560 80L322 58Q320 92 326 118Z" fill="#e4a9ae" />
+      <rect x="304" y="-124" width="46" height="248" rx="16" fill="#fbe0de" />
 
       {/* a watch: strap, metal case, crown, and the patch antenna as its face */}
       <path d="M-52-103H52L60 0L52 103H-52L-60 0Z" fill="#2b1a3d" />

@@ -40,7 +40,7 @@ export const story: Chapter[] = [
     text: [
       "When a building blocks the signal, a reflecting surface can send it around. For my M.Tech. thesis, an algorithm learned which 30 of its 1,000 elements to switch on while the channel kept changing.",
     ],
-    note: "An imagined scene. The thesis was a simulation.",
+    note: "An imagined scene. The thesis was a simulation. A real 1,100-element surface at 5.8 GHz is about 80 by 31 cm.",
   },
   {
     id: "between",

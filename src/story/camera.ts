@@ -1,19 +1,16 @@
-/* The camera path. Every scene is drawn in its own units and sits, much smaller, inside the next one:
-   the wrist is worn by a person on the campus, and the campus is a spot on the network's top layer.
-   The network scene is the world; the others are placed in it. */
+/* The camera path. The campus scene sits, much smaller, inside the network scene, which is the world.
+   The opening close-up is the same campus drawing seen from very near. */
+import { watchAt } from "./Person";
 
 export type Placement = { x: number; y: number; s: number };
 
-const CAMPUS_IN_WORLD: Placement = { x: -80, y: 12, s: 0.05 };
-export const GATE_X = -1700; // the IIUC gate stands this far left of the Dhanbad building
-export const WRIST_IN_CAMPUS: Placement = { x: GATE_X + 215, y: 110, s: 0.09 };
-
-const inside = (outer: Placement, p: Placement): Placement => ({ x: outer.x + p.x * outer.s, y: outer.y + p.y * outer.s, s: outer.s * p.s });
+export const GATE_X = -1300; // the IIUC gate stands this far left of the Dhanbad building
+export const AT_GATE = GATE_X + 300; // where the person stands at first
+const WATCH = watchAt(AT_GATE);
 
 export const PLACE = {
-  wrist: inside(CAMPUS_IN_WORLD, WRIST_IN_CAMPUS),
-  campus: CAMPUS_IN_WORLD,
-  network: { x: 0, y: 0, s: 1 },
+  campus: { x: -80, y: 12, s: 0.05 } as Placement,
+  network: { x: 0, y: 0, s: 1 } as Placement,
 };
 export type SceneId = keyof typeof PLACE;
 
@@ -25,9 +22,9 @@ const cream = "#fbf0dc";
 
 /* One stop per chapter, by chapter id. Positions and zoom are in the scene's own units; `narrow` overrides them on phones. */
 export const STOPS: Record<string, Stop> = {
-  top: { scene: "wrist", x: -70, y: -10, zoom: 0.8, narrow: { x: 0, zoom: 0.92 }, explode: 0, look: { sky: "#f4b942", land: "#d47a7a", ink: plum, sun: 0, stars: 0 } },
-  antenna: { scene: "campus", x: GATE_X - 30, y: 40, zoom: 1.15, narrow: { x: GATE_X + 200, y: 80, zoom: 1.45 }, explode: 0, look: { sky: "#f0a043", land: "#d47a7a", ink: plum, sun: 0, stars: 0 } },
-  elements: { scene: "campus", x: -155, y: -55, zoom: 0.9, narrow: { x: -90, y: -50, zoom: 0.73 }, explode: 0, look: { sky: "#ee9b8f", land: "#d47a7a", ink: plum, sun: 0, stars: 0 } },
+  top: { scene: "campus", x: WATCH.x - 4.5, y: WATCH.y - 0.5, zoom: 15, narrow: { x: WATCH.x, zoom: 17 }, explode: 0, look: { sky: "#f4b942", land: "#d47a7a", ink: plum, sun: 0, stars: 0 } },
+  antenna: { scene: "campus", x: GATE_X + 20, y: 50, zoom: 1.15, narrow: { x: GATE_X + 60, y: 90, zoom: 1.02 }, explode: 0, look: { sky: "#f0a043", land: "#d47a7a", ink: plum, sun: 0, stars: 0 } },
+  elements: { scene: "campus", x: -155, y: -10, zoom: 0.85, narrow: { x: -100, y: -10, zoom: 0.76 }, explode: 0, look: { sky: "#ee9b8f", land: "#d47a7a", ink: plum, sun: 0, stars: 0 } },
   between: { scene: "network", x: -130, y: -10, zoom: 1.7, narrow: { zoom: 1.9 }, explode: 0, look: { sky: "#1c1942", land: "#393672", ink: cream, sun: 0, stars: 1 } },
   next: { scene: "network", x: 0, y: -20, zoom: 1, narrow: { zoom: 0.94 }, explode: 1, look: { sky: "#2b2b66", land: "#5a5fa5", ink: cream, sun: 0, stars: 0.6 } },
   healing: { scene: "network", x: -14, y: -10, zoom: 0.98, narrow: { zoom: 0.98 }, explode: 0, look: { sky: "#f4ae92", land: "#5f9484", ink: plum, sun: 0.45, stars: 0 } },
@@ -53,10 +50,14 @@ export function between(a: View, b: View, raw: number): View {
   const z = a.z * Math.pow(b.z / a.z, u);
   const span = 1 / a.z - 1 / b.z;
   const k = Math.abs(b.z / a.z - 1) < 0.05 ? 1 - u : (1 / z - 1 / b.z) / span;
+  // A long pan at a steady zoom feels like a sliding picture, so pull back in the middle of it.
+  const travel = Math.hypot(b.x - a.x, b.y - a.y) * Math.min(a.z, b.z);
+  const similar = Math.abs(Math.log(b.z / a.z)) < 0.7;
+  const dip = similar ? Math.min(0.28, travel / 4000) * Math.sin(Math.PI * u) : 0;
   return {
     x: b.x + (a.x - b.x) * k,
     y: b.y + (a.y - b.y) * k,
-    z,
+    z: z * (1 - dip),
     explode: mix(a.explode, b.explode, u),
     look: {
       sky: blend(a.look.sky, b.look.sky, u),
