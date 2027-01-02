@@ -12,69 +12,112 @@ export const profile = {
   github: "https://github.com/sushmoydatta",
 };
 
-/* The story. Each chapter has one job title or place, one or two sentences, and a scene in src/story/. */
-export type Chapter = { id: string; name: string; where?: string; title: string; text?: string[]; note?: string };
+/* The story, one entry per scene. `chapter` groups scenes under one dot; src/story/ holds the drawings. */
+export type Scene = { id: string; chapter: string; where?: string; title: string; text?: string[]; note?: string };
 
-export const story: Chapter[] = [
-  {
-    id: "top",
-    name: "Start",
-    title: "Sushmoy Datta",
-    text: ["I started with one antenna.", "Now I work on a whole network."],
-  },
+export const chapters = [
+  { id: "top", name: "Start" },
+  { id: "antenna", name: "One antenna" },
+  { id: "road", name: "A thousand elements" },
+  { id: "night", name: "Operations centre" },
+  { id: "office", name: "Grameenphone" },
+  { id: "spectrum", name: "Spectrum" },
+  { id: "outage", name: "What I do now" },
+  { id: "next", name: "What I want to master" },
+  { id: "end", name: "Work with me" },
+];
+
+export const story: Scene[] = [
+  { id: "top", chapter: "top", title: "Sushmoy Datta", text: ["Today I work on a whole mobile network.", "It started with one small antenna."] },
+  { id: "watch", chapter: "top", title: "On a wrist", text: ["A patch antenna, small enough to wear, listening for a heartbeat."] },
   {
     id: "antenna",
-    name: "One antenna",
+    chapter: "antenna",
     where: "Chattogram, 2021 to 2022",
     title: "One antenna, one heartbeat",
-    text: [
-      "My B.Sc. thesis was a patch antenna for a wearable heart rate monitor, made for simple daily checks in elderly care.",
-      "It had to be small, use a cheap board, and work on the body.",
-    ],
+    text: ["At International Islamic University Chittagong, my B.Sc. thesis was a patch antenna for a wearable heart rate monitor."],
   },
+  {
+    id: "design",
+    chapter: "antenna",
+    where: "CST Microwave Studio",
+    title: "Designed on a screen",
+    text: ["I designed and simulated it in CST Microwave Studio: a small 2.4 GHz patch on a low cost FR-4 board."],
+  },
+  {
+    id: "wearer",
+    chapter: "antenna",
+    title: "Made for someone at home",
+    text: ["The idea was a simple daily heart check in elderly care."],
+    note: "An imagined scene. The thesis was a simulation, not a device tested on people.",
+  },
+  { id: "road", chapter: "road", where: "Chattogram to Dhanbad", title: "Then I went further", text: ["For my M.Tech. I moved to IIT (ISM) Dhanbad, and from one antenna to a thousand elements."] },
   {
     id: "elements",
-    name: "A thousand elements",
+    chapter: "road",
     where: "Dhanbad, 2024 to 2025",
-    title: "Then a wall of a thousand",
-    text: [
-      "When a building blocks the signal, a reflecting surface can send it around. For my M.Tech. thesis, an algorithm learned which 30 of its 1,000 elements to switch on while the channel kept changing.",
-    ],
+    title: "A wall of a thousand",
+    text: ["A reflecting surface can send a signal around a building. My algorithm learned which 30 of its 1,000 elements to switch on as the channel changed."],
     note: "An imagined scene. The thesis was a simulation. A real 1,100-element surface at 5.8 GHz is about 80 by 31 cm.",
   },
+  { id: "signal", chapter: "road", title: "Before and after", text: ["With the direct path blocked, the surface gives the signal a second way to reach the phone."] },
+  { id: "race", chapter: "road", title: "Two ways to learn", text: ["I compared two online learning methods, FTRL and FTPL. FTRL ended with lower average regret."] },
   {
-    id: "between",
-    name: "Chapters 3 to 6",
-    title: "Chapters 3 to 6 go here",
-    text: ["The night shift, 17.7 million records, the country's airwaves, and keeping it running: outages, field workflow and cost."],
-    note: "This stop is only in the preview.",
+    id: "night",
+    chapter: "night",
+    where: "Chittagong Online, 2026",
+    title: "The night shift",
+    text: ["In a 24/7 operations centre I watched more than 300 network devices."],
   },
+  { id: "control", chapter: "night", where: "Network operations centre", title: "15+ incidents a day", text: ["I coordinated field and technical teams across backbone, fiber and wireless networks."] },
+  { id: "office", chapter: "office", where: "Dhaka, June 2026", title: "Then, Grameenphone", text: ["I joined the Technology Division as an intern in Radio Platform Operation."] },
+  { id: "desk", chapter: "office", title: "My desk, and millions of alarms", text: ["One fault can raise alarms all over the network. Someone has to find where it began."] },
+  {
+    id: "rootcause",
+    chapter: "office",
+    title: "Finding the root cause",
+    text: ["I built a Root Cause Analyser over 17.7M+ records. It chains alarms into incidents, and senior engineers validated its causes."],
+  },
+  { id: "spectrum", chapter: "spectrum", where: "Grameenphone, 2026", title: "Mapping the airwaves", text: ["I also built a Spectrum Intelligence Dashboard across all four Bangladesh operators, with scenarios for planning."] },
+  {
+    id: "outage",
+    chapter: "outage",
+    where: "Searchlite, Sep 2026 to now",
+    title: "Keeping sites on air",
+    text: ["I analyse site outage data, and how long portable generators run to keep sites on air during power cuts."],
+    note: "Drawings only. No real sites or counts.",
+  },
+  { id: "workflow", chapter: "outage", title: "Where the people go", text: ["I study fault workflow data from every circle in Bangladesh, to find overlapping tasks and where more people are needed."] },
+  { id: "cost", chapter: "outage", title: "What it all costs", text: ["I am building a cost governance platform over PR, PO and BOQ data, so every figure traces back to its source."] },
   {
     id: "next",
-    name: "What I want to master next",
+    chapter: "next",
     where: "My independent research, ongoing",
     title: "What I want to master next",
-    text: [
-      "Power, core, transport and radio are run as separate layers. But a fault in one shows up as alarms in the others.",
-      "I want to understand how they are linked, so that one better decision can improve both cost and service.",
-    ],
+    text: ["Power, core, transport and radio are run as separate layers. But a fault in one shows up as alarms in the others.", "I want to understand how they are linked, so one better decision can improve cost and service."],
   },
   {
     id: "healing",
-    name: "Self-healing",
+    chapter: "next",
     title: "A network that repairs itself",
-    text: ["When a site fails, its neighbours can adjust to cover the gap. I study how a network can choose that repair on its own, and keep improving it."],
+    text: ["When a site fails, its neighbours can adjust to cover the gap. I study how a network can choose that repair on its own."],
     note: "An illustration. Tap any tower to switch it off.",
   },
   {
     id: "question",
-    name: "The open question",
+    chapter: "next",
     title: "How accurate and how fresh must a network's knowledge be before it can repair itself?",
     text: [
       "To practise, I am building a simulation of nine 5G sites in Vienna from public street measurements. The failures and repairs are simulated.",
       "So far, a simple rule has kept a more accurate map than my learning method, yet recovery did not clearly change. That result is why I ask.",
     ],
     note: "Filled: coverage now. Dashed: the coverage an old map remembers.",
+  },
+  {
+    id: "end",
+    chapter: "end",
+    title: "I'm ready to work. Let's talk.",
+    text: ["I'm open to roles and collaborations in network analytics, telecom automation and 5G/6G."],
   },
 ];
 

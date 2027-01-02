@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useMemo } from "react";
 import { GATE_X } from "./camera";
 import { Gate } from "./Gate";
 import { Person, SIZE } from "./Person";
@@ -78,27 +78,16 @@ const Heritage = () => (
   </g>
 );
 
-export function Campus({ phone, onPhone }: { phone: number; onPhone: (x: number) => void }) {
+export function Campus({ phone }: { phone: number }) {
   const lit = useMemo(() => strongest(phone), [phone]);
   // the phone in the person's hand, and the middle of the surface
   const tip = { x: phone - 48 * SIZE, y: 330 - 177 * SIZE };
   const mid = { x: PANEL.x + PANEL.w / 2, y: PANEL.y + PANEL.h / 2 };
-  const g = useRef<SVGGElement>(null);
-  const [held, setHeld] = useState(false);
-  const move = useCallback(
-    (e: PointerEvent) => {
-      const m = g.current?.getScreenCTM();
-      if (!m) return;
-      const x = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()).x - 20;
-      onPhone(Math.round(Math.max(PHONE.min, Math.min(PHONE.max, x))));
-    },
-    [onPhone],
-  );
   // Where the straight line from the tower to the phone runs into the building.
   const hitY = TOWER.y + ((BLOCK.x - 6 - TOWER.x) / (tip.x - TOWER.x)) * (tip.y - TOWER.y);
 
   return (
-    <g ref={g}>
+    <g>
       <path d="M-9000 330H9000V9000H-9000Z" fill="var(--land)" />
 
       {/* IIUC, Chattogram: where the antenna was made */}
@@ -169,22 +158,9 @@ export function Campus({ phone, onPhone }: { phone: number; onPhone: (x: number)
         <text x={phone} y={362} textAnchor="middle">Phone</text>
       </g>
 
-      {/* the same person, from the gate to here; drag sideways */}
-      <g
-        className="phone"
-        style={{ cursor: held ? "grabbing" : "grab", touchAction: "pan-y" }}
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId);
-          setHeld(true);
-        }}
-        onPointerMove={(e) => held && move(e)}
-        onPointerUp={() => setHeld(false)}
-        onPointerCancel={() => setHeld(false)}
-      >
-        <g data-walker>
-          <rect x="-60" y="40" width="130" height="300" fill="transparent" />
-          <Person />
-        </g>
+      {/* the same person, from the gate to here */}
+      <g data-walker>
+        <Person />
       </g>
     </g>
   );

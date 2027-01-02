@@ -4,35 +4,9 @@ import portrait from "../assets/portrait.jpg";
 import rcaShot from "../assets/work/rca.webp";
 import spectrumShot from "../assets/work/spectrum.webp";
 import powercutShot from "../assets/work/powercut.webp";
-import { ButtonLink, TextLink } from "./ui";
+import { TextLink } from "./ui";
 
 const SHOTS = { rca: [rcaShot, 618], spectrum: [spectrumShot, 1050], powercut: [powercutShot, 1067] } as const;
-
-export function Contact() {
-  return (
-    <section id="contact" className="bg-[#a9dce3] text-plum">
-      <div className="wrap grid gap-10 pb-24 pt-10 md:grid-cols-[1fr_auto] md:items-end lg:pb-32">
-        <div>
-          <h2 className="type-chapter">Let's work on it</h2>
-          <p className="type-story max-w-[46ch]">I'm open to roles and collaborations in network analytics, telecom automation and 5G/6G.</p>
-          <p className="mt-6 break-all text-xl">
-            <TextLink href={`mailto:${profile.email}`}>{profile.email}</TextLink>
-          </p>
-          <p className="mt-6 flex flex-wrap gap-3">
-            <ButtonLink href={profile.linkedin}>LinkedIn</ButtonLink>
-            <ButtonLink href={profile.github} variant="quiet">
-              GitHub
-            </ButtonLink>
-          </p>
-        </div>
-        {/* The photo has a white studio background, so it blends into a pale disc. */}
-        <div className="size-44 overflow-hidden rounded-full bg-[#fff3c9] lg:size-60">
-          <img src={portrait} width={360} height={360} alt="Portrait of Sushmoy Datta" className="mix-blend-multiply" />
-        </div>
-      </div>
-    </section>
-  );
-}
 
 function Row({ side, children }: { side: ReactNode; children: ReactNode }) {
   return (
@@ -73,15 +47,29 @@ const Block = ({ title, children }: { title: string; children: ReactNode }) => (
   </section>
 );
 
-/* The short version: everything on one plain page, for readers who skip the story. */
+/* The resume version: everything on one plain page, for readers who skip the story. */
 export function Plain() {
   return (
     <section id="work" className="bg-white text-plum">
       <div className="wrap py-20 lg:py-28">
-        <h2 className="type-chapter">My work, the plain version</h2>
-        <p className="type-story max-w-[60ch]">
-          {profile.title}, {profile.location}. {profile.tagline}
-        </p>
+        <div className="flex flex-wrap items-center gap-8">
+          {/* The photo has a white studio background, so it blends into a pale disc. */}
+          <div className="size-36 overflow-hidden rounded-full bg-[#fff3c9] lg:size-44">
+            <img src={portrait} width={360} height={360} alt={`Portrait of ${profile.name}`} className="mix-blend-multiply" />
+          </div>
+          <div>
+            <h2 className="type-chapter">{profile.name}</h2>
+            <p className="type-item mt-3">
+              {profile.title}, {profile.location}
+            </p>
+            <p className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+              <TextLink href={`mailto:${profile.email}`}>{profile.email}</TextLink>
+              <TextLink href={profile.linkedin}>LinkedIn</TextLink>
+              <TextLink href={profile.github}>GitHub</TextLink>
+            </p>
+          </div>
+        </div>
+        <p className="type-story mt-8 max-w-[60ch]">{profile.tagline} I'm open to roles and collaborations in network analytics, telecom automation and 5G/6G.</p>
         <Block title="Experience">
           {experience.map((r) => (
             <Row key={r.title} side={<>{r.when}<br />{r.place}</>}>
