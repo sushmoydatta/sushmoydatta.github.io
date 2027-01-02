@@ -3,52 +3,123 @@
 
 export const profile = {
   name: "Sushmoy Datta",
-  first: "Sushmoy",
-  last: "Datta",
   title: "Telecom & network engineer",
   tagline:
     "I build tools that turn network data into decisions: root causes engineers trust, spectrum views planners use, and costs management can trace.",
   location: "Dhaka, Bangladesh",
-  coords: "23.81°N 90.41°E",
   email: "sushmoi007@gmail.com",
   linkedin: "https://www.linkedin.com/in/sushmoydatta",
   github: "https://github.com/sushmoydatta",
-  status: "Open to network analytics & telecom automation roles",
 };
 
-export const metaTags = [
-  "Network analytics",
-  "RCA · Automation",
-  "5G / RAN",
-  "M.Tech ECE · IIT (ISM)",
+/* The story, one entry per scene. `chapter` groups scenes under one dot; src/story/ holds the drawings. */
+export type Scene = { id: string; chapter: string; where?: string; title: string; text?: string[]; note?: string };
+
+export const chapters = [
+  { id: "top", name: "Start" },
+  { id: "antenna", name: "One antenna" },
+  { id: "road", name: "A thousand elements" },
+  { id: "night", name: "Operations centre" },
+  { id: "office", name: "Grameenphone" },
+  { id: "spectrum", name: "Spectrum" },
+  { id: "outage", name: "What I do now" },
+  { id: "next", name: "What I want to master" },
+  { id: "end", name: "Work with me" },
 ];
 
-export const marquee = [
-  "Root cause analysis",
-  "Spectrum intelligence",
-  "Cost governance",
-  "5G NR",
-  "RAN · Transmission · Core",
-  "Online learning",
-  "Intelligent reflecting surfaces",
-  "Python · SQL · LLMs",
+export const story: Scene[] = [
+  { id: "top", chapter: "top", title: "Sushmoy Datta", text: ["Today I work on a whole mobile network.", "It started with one small antenna."] },
+  { id: "watch", chapter: "top", title: "On a wrist", text: ["A patch antenna, small enough to wear, listening for a heartbeat."] },
+  {
+    id: "antenna",
+    chapter: "antenna",
+    where: "Chattogram, 2021 to 2022",
+    title: "One antenna, one heartbeat",
+    text: ["At International Islamic University Chittagong, my B.Sc. thesis was a patch antenna for a wearable heart rate monitor."],
+  },
+  {
+    id: "design",
+    chapter: "antenna",
+    where: "CST Microwave Studio",
+    title: "Designed on a screen",
+    text: ["I designed and simulated it in CST Microwave Studio: a small 2.4 GHz patch on a low cost FR-4 board."],
+  },
+  {
+    id: "wearer",
+    chapter: "antenna",
+    title: "Made for someone at home",
+    text: ["The idea was a simple daily heart check in elderly care."],
+    note: "An imagined scene. The thesis was a simulation, not a device tested on people.",
+  },
+  { id: "road", chapter: "road", where: "Chattogram to Dhanbad", title: "Then I went further", text: ["For my M.Tech. I moved to IIT (ISM) Dhanbad, and from one antenna to a thousand elements."] },
+  {
+    id: "elements",
+    chapter: "road",
+    where: "Dhanbad, 2024 to 2025",
+    title: "A wall of a thousand",
+    text: ["A reflecting surface can send a signal around a building. My algorithm learned which 30 of its 1,000 elements to switch on as the channel changed."],
+    note: "An imagined scene. The thesis was a simulation. A real 1,100-element surface at 5.8 GHz is about 80 by 31 cm.",
+  },
+  { id: "signal", chapter: "road", title: "Before and after", text: ["With the direct path blocked, the surface gives the signal a second way to reach the phone."] },
+  { id: "race", chapter: "road", title: "Two ways to learn", text: ["I compared two online learning methods, FTRL and FTPL. FTRL ended with lower average regret."] },
+  {
+    id: "night",
+    chapter: "night",
+    where: "Chittagong Online, 2026",
+    title: "The night shift",
+    text: ["In a 24/7 operations centre I watched more than 300 network devices."],
+  },
+  { id: "control", chapter: "night", where: "Network operations centre", title: "15+ incidents a day", text: ["I coordinated field and technical teams across backbone, fiber and wireless networks."] },
+  { id: "office", chapter: "office", where: "Dhaka, June 2026", title: "Then, Grameenphone", text: ["I joined the Technology Division as an intern in Radio Platform Operation."] },
+  { id: "desk", chapter: "office", title: "My desk, and millions of alarms", text: ["One fault can raise alarms all over the network. Someone has to find where it began."] },
+  {
+    id: "rootcause",
+    chapter: "office",
+    title: "Finding the root cause",
+    text: ["I built a Root Cause Analyser over 17.7M+ records. It chains alarms into incidents, and senior engineers validated its causes."],
+  },
+  { id: "spectrum", chapter: "spectrum", where: "Grameenphone, 2026", title: "Mapping the airwaves", text: ["I also built a Spectrum Intelligence Dashboard across all four Bangladesh operators, with scenarios for planning."] },
+  {
+    id: "outage",
+    chapter: "outage",
+    where: "Searchlite, Sep 2026 to now",
+    title: "Keeping sites on air",
+    text: ["I analyse site outage data, and how long portable generators run to keep sites on air during power cuts."],
+    note: "Drawings only. No real sites or counts.",
+  },
+  { id: "workflow", chapter: "outage", title: "Where the people go", text: ["I study fault workflow data from every circle in Bangladesh, to find overlapping tasks and where more people are needed."] },
+  { id: "cost", chapter: "outage", title: "What it all costs", text: ["I am building a cost governance platform over PR, PO and BOQ data, so every figure traces back to its source."] },
+  {
+    id: "next",
+    chapter: "next",
+    where: "My independent research, ongoing",
+    title: "What I want to master next",
+    text: ["Power, core, transport and radio are run as separate layers. But a fault in one shows up as alarms in the others.", "I want to understand how they are linked, so one better decision can improve cost and service."],
+  },
+  {
+    id: "healing",
+    chapter: "next",
+    title: "A network that repairs itself",
+    text: ["When a site fails, its neighbours can adjust to cover the gap. I study how a network can choose that repair on its own."],
+    note: "An illustration. Tap any tower to switch it off.",
+  },
+  {
+    id: "question",
+    chapter: "next",
+    title: "How accurate and how fresh must a network's knowledge be before it can repair itself?",
+    text: [
+      "To practise, I am building a simulation of nine 5G sites in Vienna from public street measurements. The failures and repairs are simulated.",
+      "So far, a simple rule has kept a more accurate map than my learning method, yet recovery did not clearly change. That result is why I ask.",
+    ],
+    note: "Filled: coverage now. Dashed: the coverage an old map remembers.",
+  },
+  {
+    id: "end",
+    chapter: "end",
+    title: "I'm ready to work. Let's talk.",
+    text: ["I'm open to roles and collaborations in network analytics, telecom automation and 5G/6G."],
+  },
 ];
-
-export const stats = [
-  { value: "17.7M+", label: "network records processed by the Root Cause Analyser" },
-  { value: "6.3M+", label: "alarms grouped into 119K+ incidents" },
-  { value: "16K+", label: "recurring root causes, validated by GP engineers" },
-  { value: "99.9%+", label: "uptime across 300+ devices in NOC operations" },
-];
-
-export const about = {
-  lead:
-    "I'm a telecom and network engineer working where radio networks meet data.",
-  body: [
-    "I'm an Executive in Network Site Operations & Analytics at Searchlite Communications, working on Grameenphone technology projects. My current work is a cost governance platform for Grameenphone's Technology Division.",
-    "Before this I interned in Radio Platform Operation at Grameenphone and worked 24/7 NOC support at Chittagong Online. I hold an M.Tech in Electronics & Communication Engineering from IIT (ISM) Dhanbad, where my thesis used online learning to control intelligent reflecting surfaces for energy-efficient 5G/6G access.",
-  ],
-};
 
 export type Project = {
   id: string;
@@ -59,8 +130,8 @@ export type Project = {
   figures?: { v: string; l: string }[];
   link?: string;
   demo?: string; // live demo on dummy data; takes the card click over `link`
-  span: string; // Tailwind grid classes for the 12-col bento
-  art: "chain" | "spectrum" | "ledger" | "rag" | "vectors" | "triage" | "irs" | "antenna" | "pipeline" | "routes";
+  shot?: "rca" | "spectrum" | "powercut"; // screenshot of the live demo, in src/assets/work
+  shotAlt?: string;
   note?: string;
 };
 
@@ -71,7 +142,7 @@ export const projects: Project[] = [
     title: "Root Cause Analyser",
     summary:
       "Processes millions of network records and alarms, links them into mother–child alarm chains, groups them into incidents and surfaces recurring root causes. Senior Grameenphone engineers reviewed the chains and validated its root causes. Results are shown in a Flask dashboard.",
-    stack: ["Python", "Pandas", "SQL", "Flask", "Alarm correlation"],
+    stack: ["Python", "Pandas", "SQL", "Flask", "alarm correlation"],
     demo: "https://sushmoydatta.github.io/portfolio-demos/alarm-rca/",
     figures: [
       { v: "17.7M+", l: "records" },
@@ -79,9 +150,9 @@ export const projects: Project[] = [
       { v: "119K+", l: "incidents" },
       { v: "16K+", l: "root causes" },
     ],
-    span: "md:col-span-2 lg:col-span-7 lg:row-span-2",
-    art: "chain",
-    note: "Grameenphone · 2026",
+    shot: "rca",
+    shotAlt: "The demo tracing one lost power supply through a failed generator to the cells that went down",
+    note: "Grameenphone, 2026",
   },
   {
     id: "spectrum",
@@ -89,10 +160,10 @@ export const projects: Project[] = [
     title: "Spectrum Intelligence Dashboard",
     summary:
       "A market-wide view of spectrum across all four Bangladesh mobile operators, reconciled against BTRC gazette data, with scenario modelling and an executive Present Mode for planning and refarming decisions.",
-    stack: ["Python", "Dashboards", "Scenario modelling"],
-    span: "lg:col-span-5",
-    art: "spectrum",
-    note: "Grameenphone · 2026",
+    stack: ["Python", "dashboards", "scenario modelling"],
+    shot: "spectrum",
+    shotAlt: "The demo's band plan sheet, showing which operator holds each block of spectrum",
+    note: "Grameenphone, 2026",
     demo: "https://sushmoydatta.github.io/portfolio-demos/spectrum-map/",
   },
   {
@@ -102,9 +173,7 @@ export const projects: Project[] = [
     summary:
       "One reliable view of technology spending for Grameenphone's Technology Division, built from 2 years of PR, PO and BOQ data across 37 vendors and 7 Central Operations teams. Every figure traces back to its source.",
     stack: ["Python", "SQL", "ETL", "CapEx / OpEx"],
-    span: "lg:col-span-5",
-    art: "ledger",
-    note: "Searchlite · in progress",
+    note: "Searchlite, in progress",
   },
   {
     id: "powercut",
@@ -112,12 +181,12 @@ export const projects: Project[] = [
     title: "Summer Power Cut Planner",
     summary:
       "Pick which mobile sites get a portable generator, press Play and see if you can beat the planner in the same power cut. Behind the replay are a dispatch plan, a 14-day test, long-term site fixes and a check of past trips and fuel. A working prototype on invented data.",
-    stack: ["Python", "Node.js", "TypeScript", "Optimisation", "Cost analysis"],
+    stack: ["Python", "Node.js", "TypeScript", "optimisation", "cost analysis"],
     link: "https://github.com/sushmoydatta/sushmoydatta.github.io/tree/main/projects/power-cut-planner",
     demo: "https://sushmoydatta.github.io/power-cut-planner/",
-    span: "lg:col-span-7",
-    art: "routes",
-    note: "Demo data",
+    shot: "powercut",
+    shotAlt: "The demo replaying one power cut twice: the visitor's generator plan beside the planner's",
+    note: "Runs on invented data",
   },
   {
     id: "cover",
@@ -125,11 +194,9 @@ export const projects: Project[] = [
     title: "Job Apply Helper",
     summary:
       "Paste a job posting and a resume to get a live ATS score with ranked fixes, an AI recruiter review, a tailored cover letter, bullet rewrites, interview prep and a Kanban tracker. Every output is grounded in the real resume, and it is free to use: a Cloudflare Worker keeps the API key server-side.",
-    stack: ["JavaScript", "Cloudflare Workers", "Groq · Llama 3.3 70B", "ATS scoring", "Python CLI"],
+    stack: ["JavaScript", "Cloudflare Workers", "Groq, Llama 3.3 70B", "ATS scoring", "Python CLI"],
     link: "https://github.com/sushmoydatta/Cover-Letter-Generator",
     demo: "https://sushmoydatta.github.io/Cover-Letter-Generator/",
-    span: "lg:col-span-5",
-    art: "rag",
   },
   {
     id: "recommend",
@@ -139,8 +206,6 @@ export const projects: Project[] = [
       "Content-based movie recommender. It combines genres, keywords, tagline, cast and director, ranks films by TF-IDF cosine similarity, and fuzzy-matches misspelled titles.",
     stack: ["Python", "scikit-learn", "TF-IDF", "CLI"],
     link: "https://github.com/sushmoydatta/Recommend-It",
-    span: "lg:col-span-5",
-    art: "vectors",
   },
   {
     id: "wellbeing",
@@ -150,8 +215,6 @@ export const projects: Project[] = [
       "Prototype campus support chatbot. A crisis check routes flagged messages to a safety response; other questions are answered from campus wellbeing documents through embedding search and an LLM.",
     stack: ["FastAPI", "sentence-transformers", "Groq", "JS"],
     link: "https://github.com/sushmoydatta/IIT-ISM-Student-Wellbeing-Assistant",
-    span: "lg:col-span-7",
-    art: "triage",
   },
   {
     id: "irs",
@@ -165,9 +228,7 @@ export const projects: Project[] = [
       { v: "30", l: "active at a time" },
       { v: "7,000", l: "time steps" },
     ],
-    span: "md:col-span-2 lg:col-span-7",
-    art: "irs",
-    note: "Jul 2024 – May 2025",
+    note: "Jul 2024 to May 2025",
   },
   {
     id: "antenna",
@@ -176,14 +237,7 @@ export const projects: Project[] = [
     summary:
       "B.Sc thesis, IIUC. A miniaturised FR-4 patch antenna designed in CST Microwave Studio as the core of a simple wearable for elderly heart care.",
     stack: ["CST Microwave Studio", "RF design"],
-    figures: [
-      { v: "−28 dB", l: "return loss" },
-      { v: "6.2 dBi", l: "gain" },
-      { v: "90%", l: "efficiency" },
-    ],
-    span: "lg:col-span-5",
-    art: "antenna",
-    note: "Aug 2021 – Sep 2022",
+    note: "Aug 2021 to Sep 2022",
   },
 ];
 
@@ -198,19 +252,19 @@ export type Role = {
 
 export const experience: Role[] = [
   {
-    when: "Sep 2026 — Now",
+    when: "Sep 2026 to now",
     title: "Executive, Network Site Operations & Analytics",
-    org: "Searchlite Communications Ltd. · Grameenphone Technology Projects",
+    org: "Searchlite Communications Ltd., Grameenphone Technology Projects",
     place: "Dhaka",
     current: true,
     points: [
-      "Developing a cost governance platform that gives Grameenphone's Technology Division management one reliable view of technology spending.",
-      "Automating CapEx, OpEx and vendor cost analysis over 2 years of PR, PO and BOQ data across 37 vendors and 7 Central Operations teams.",
-      "Building backend and frontend parts of automation tools, dashboards and reporting workflows.",
+      "Analysing site outage data and how long portable generators run to keep sites on air during power cuts.",
+      "Studying fault workflow data from every circle in Bangladesh, to find overlapping field tasks and where more people or resources are needed.",
+      "Building a cost governance platform over 2 years of PR, PO and BOQ data across 37 vendors and 7 Central Operations teams, and presenting findings to managers.",
     ],
   },
   {
-    when: "Jun — Sep 2026",
+    when: "Jun to Sep 2026",
     title: "Intern, Radio Platform Operation, Technology Division",
     org: "Grameenphone Ltd",
     place: "Dhaka",
@@ -221,17 +275,17 @@ export const experience: Role[] = [
     ],
   },
   {
-    when: "Mar — May 2026",
+    when: "Mar to May 2026",
     title: "Technical Support Executive (NOC)",
     org: "Chittagong Online Limited",
     place: "Chattogram",
     points: [
-      "Kept 300+ network devices at 99.9%+ uptime and cut average fault-resolution time by 30% through proactive monitoring with Zabbix and MRTG.",
-      "Resolved 15+ incidents a day across backbone, fiber and wireless networks for enterprise clients including banks.",
+      "Monitored more than 300 network devices around the clock with Zabbix and MRTG.",
+      "Coordinated field and technical teams on 15+ incidents a day across backbone, fiber and wireless networks.",
     ],
   },
   {
-    when: "Jan — Dec 2025",
+    when: "Jan to Dec 2025",
     title: "Teaching Assistant",
     org: "IIT (ISM) Dhanbad",
     place: "Dhanbad, India",
@@ -249,8 +303,8 @@ export const skills: { group: string; items: string[] }[] = [
 ];
 
 export const education = [
-  { degree: "M.Tech, Electronics & Communication Engineering", school: "IIT (Indian School of Mines), Dhanbad", when: "2024 — 2025", result: "CGPA 7.17 / 10" },
-  { degree: "B.Sc, Electronic & Telecommunication Engineering", school: "International Islamic University Chittagong", when: "2018 — 2023", result: "CGPA 3.19 / 4" },
+  { degree: "M.Tech, Electronics & Communication Engineering", school: "IIT (Indian School of Mines), Dhanbad", when: "2024 to 2025", result: "CGPA 7.17 / 10" },
+  { degree: "B.Sc, Electronic & Telecommunication Engineering", school: "International Islamic University Chittagong", when: "2018 to 2023", result: "CGPA 3.19 / 4" },
 ];
 
 export const leadership = [

@@ -1,6 +1,6 @@
 # Sushmoy Datta: Portfolio
 
-"Dark Spatial Editorial" portfolio built with React, TypeScript, Tailwind CSS v4 and Framer Motion.
+Portfolio built with React, TypeScript and Tailwind CSS v4. It tells a story as you scroll: one illustration keeps zooming out, from an antenna on a wrist to a whole mobile network. A plain section below lists all the work.
 
 ## Run it
 
@@ -19,16 +19,15 @@ Your photo is `src/assets/portrait.jpg`.
 
 | File | What it is |
 | --- | --- |
-| `src/components/GridFrame.tsx` | Fixed 1px architectural grid framing the viewport |
-| `src/components/Hero.tsx` | Kinetic serif headline, mono metadata tags, scroll-linked motion, stats |
-| `src/components/Orb.tsx` | 3D glass orb with a rotating network mesh (canvas) and mouse parallax |
-| `src/components/Marquee.tsx` | Scroll-velocity marquee that speeds up and reverses with scrolling |
-| `src/components/Bento.tsx` | 12-column bento grid of frosted glass cards with 3D tilt and spring entrances |
-| `src/components/ProjectArt.tsx` | Line drawing for each project |
-| `src/components/ui.tsx` | Neo-brutalist glass buttons, tags, section frame |
-| `src/components/Sections.tsx` | Nav, About, Experience, Skills, Credentials, Contact |
+| `src/story/Story.tsx` | The scroll controller, the captions and the parts visitors can use |
+| `src/story/camera.ts` | Where the camera stops for each chapter, and that chapter's colours |
+| `src/story/Wrist.tsx`, `Campus.tsx`, `Network.tsx` | One drawing per scene, in SVG |
+| `src/components/Plain.tsx` | Contact, and the plain list of projects, experience, skills and education |
+| `src/index.css` | Type and layout. Vollkorn for the story, Hanken Grotesk for facts, both served from this site |
 
-Motion respects the visitor's "reduce motion" setting.
+Project screenshots are in `src/assets/work/`. Retake them when a demo changes.
+
+With "reduce motion" on, each chapter is a still picture with its text.
 
 ## Deploy to GitHub Pages
 
